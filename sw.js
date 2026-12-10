@@ -3,7 +3,7 @@
 // Astuce : Change "v1" en "v2", "v3"... dès que tu modifies index.html
 // pour forcer la mise à jour du cache sur tes appareils.
 // ============================================================================
-const CACHE_NAME = 'checklist-pwa-v1';
+const CACHE_NAME = 'checklist-pwa-v2';
 
 const ASSETS_TO_CACHE = [
   './',
