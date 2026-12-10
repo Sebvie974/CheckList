@@ -1150,6 +1150,22 @@
       font-size: 0.88rem;
     }
   </style>
+
+  <!-- ===================================================================== -->
+<!-- DÉBUT BLOC 1 : CONFIGURATION PWA (À coller juste avant </head>)       -->
+<!-- ===================================================================== -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#4f46e5">
+<meta name="mobile-web-app-capable" content="yes">
+
+<!-- Compatibilité iOS (iPhone / iPad) -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Checklist">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<!-- ===================================================================== -->
+<!-- FIN BLOC 1 : CONFIGURATION PWA                                        -->
+<!-- ===================================================================== -->
 </head>
 <body>
 
@@ -2358,5 +2374,26 @@
       render();
     })();
   </script>
+
+  <!-- ===================================================================== -->
+<!-- DÉBUT BLOC 2 : SERVICE WORKER PWA (À coller juste avant </body>)       -->
+<!-- ===================================================================== -->
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker
+        .register('./sw.js')
+        .then((registration) => {
+          console.log('PWA prête (Service Worker enregistré) :', registration.scope);
+        })
+        .catch((error) => {
+          console.error('Erreur d’enregistrement du Service Worker :', error);
+        });
+    });
+  }
+</script>
+<!-- ===================================================================== -->
+<!-- FIN BLOC 2 : SERVICE WORKER PWA                                       -->
+<!-- ===================================================================== -->
 </body>
 </html>
