@@ -1,0 +1,2362 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ma Checklist Interactive — Autonome & Hors-Ligne</title>
+  <style>
+    /* ==========================================================================
+       1. VARIABLES DE THÈME & DESIGN TOKENS (Mode Clair & Mode Sombre)
+       ========================================================================== */
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-surface-hover: #f8fafc;
+      --bg-subtle: #e2e8f0;
+      --bg-input: #f8fafc;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #94a3b8;
+      --border-color: #cbd5e1;
+      --border-light: #e2e8f0;
+      --border-focus: #2563eb;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-light: #eff6ff;
+      --success: #10b981;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+      --danger-light: #fef2f2;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 6px 16px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.04);
+      --shadow-lg: 0 12px 28px -6px rgba(15, 23, 42, 0.14);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-full: 9999px;
+      --transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+
+      /* Couleurs des 6 étiquettes (Mode Clair) */
+      --cat-general-bg: #f1f5f9;
+      --cat-general-text: #475569;
+      --cat-urgent-bg: #fee2e2;
+      --cat-urgent-text: #b91c1c;
+      --cat-courses-bg: #fef3c7;
+      --cat-courses-text: #b45309;
+      --cat-maison-bg: #dcfce7;
+      --cat-maison-text: #15803d;
+      --cat-travail-bg: #dbeafe;
+      --cat-travail-text: #1d4ed8;
+      --cat-perso-bg: #f3e8ff;
+      --cat-perso-text: #7e22ce;
+    }
+
+    [data-theme="dark"] {
+      --bg-app: #0b1120;
+      --bg-surface: #1e293b;
+      --bg-surface-hover: #273549;
+      --bg-subtle: #0f172a;
+      --bg-input: #0f172a;
+      --text-primary: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #64748b;
+      --border-color: #334155;
+      --border-light: #283548;
+      --border-focus: #60a5fa;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --primary-light: rgba(59, 130, 246, 0.16);
+      --success: #10b981;
+      --danger: #f87171;
+      --danger-hover: #ef4444;
+      --danger-light: rgba(239, 68, 68, 0.16);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 6px 16px -4px rgba(0, 0, 0, 0.45);
+      --shadow-lg: 0 12px 28px -6px rgba(0, 0, 0, 0.6);
+
+      /* Couleurs des 6 étiquettes (Mode Sombre) */
+      --cat-general-bg: rgba(148, 163, 184, 0.18);
+      --cat-general-text: #cbd5e1;
+      --cat-urgent-bg: rgba(239, 68, 68, 0.22);
+      --cat-urgent-text: #fca5a5;
+      --cat-courses-bg: rgba(245, 158, 11, 0.22);
+      --cat-courses-text: #fcd34d;
+      --cat-maison-bg: rgba(34, 197, 94, 0.22);
+      --cat-maison-text: #86efac;
+      --cat-travail-bg: rgba(59, 130, 246, 0.22);
+      --cat-travail-text: #93c5fd;
+      --cat-perso-bg: rgba(168, 85, 247, 0.22);
+      --cat-perso-text: #d8b4fe;
+    }
+
+    /* ==========================================================================
+       2. RESET & STYLES DE BASE
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: 3rem;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      transition: var(--transition);
+    }
+
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--border-focus);
+      outline-offset: 2px;
+    }
+
+    /* ==========================================================================
+       3. CONTENEUR PRINCIPAL & EN-TÊTE
+       ========================================================================== */
+    .container {
+      width: 100%;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+
+    @media (min-width: 640px) {
+      .container {
+        padding: 1.75rem 1.5rem;
+      }
+    }
+
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--primary), #6366f1);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-sm);
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-subtitle {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      display: none;
+    }
+
+    @media (min-width: 500px) {
+      .brand-subtitle {
+        display: block;
+      }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .storage-pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.25rem 0.65rem;
+      border-radius: var(--radius-full);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      color: var(--text-secondary);
+      display: none;
+    }
+
+    @media (min-width: 600px) {
+      .storage-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+      }
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .icon-btn:hover {
+      background-color: var(--bg-surface-hover);
+      color: var(--text-primary);
+      border-color: var(--border-color);
+    }
+
+    /* ==========================================================================
+       4. NAVIGATION MULTI-LISTES (ONGLETS)
+       ========================================================================== */
+    .lists-nav-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 1.25rem;
+      overflow-x: auto;
+      padding-bottom: 0.35rem;
+      scrollbar-width: thin;
+    }
+
+    .lists-tabs {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .list-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.55rem 0.95rem;
+      border-radius: var(--radius-full);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      color: var(--text-secondary);
+      font-size: 0.88rem;
+      font-weight: 500;
+      white-space: nowrap;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .list-tab:hover {
+      background-color: var(--bg-surface-hover);
+      color: var(--text-primary);
+    }
+
+    .list-tab.active {
+      background-color: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .list-tab .tab-badge {
+      font-size: 0.72rem;
+      padding: 0.1rem 0.45rem;
+      border-radius: var(--radius-full);
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .list-tab.active .tab-badge {
+      background-color: rgba(255, 255, 255, 0.24);
+      color: #ffffff;
+    }
+
+    .btn-new-list {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.55rem 0.95rem;
+      border-radius: var(--radius-full);
+      background-color: var(--primary-light);
+      color: var(--primary);
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-new-list:hover {
+      background-color: var(--primary);
+      color: #ffffff;
+    }
+
+    /* ==========================================================================
+       5. CARTE PRINCIPALE & EN-TÊTE DE LA LISTE ACTIVE
+       ========================================================================== */
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-md);
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+
+    @media (min-width: 640px) {
+      .card {
+        padding: 1.75rem;
+      }
+    }
+
+    .list-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1.15rem;
+    }
+
+    .list-title-group {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .list-title-display {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      padding: 0.25rem 0.55rem;
+      margin-left: -0.55rem;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border: 1px solid transparent;
+    }
+
+    .list-title-display:hover {
+      background-color: var(--bg-input);
+      border-color: var(--border-light);
+    }
+
+    .list-title-input {
+      font-size: 1.35rem;
+      font-weight: 700;
+      padding: 0.25rem 0.55rem;
+      margin-left: -0.55rem;
+      border-radius: var(--radius-sm);
+      border: 2px solid var(--border-focus);
+      background-color: var(--bg-surface);
+      width: 100%;
+      max-width: 400px;
+    }
+
+    .list-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+
+    .btn-header-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.42rem 0.7rem;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-light);
+      color: var(--text-secondary);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    .btn-header-action:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .btn-header-action.danger:hover {
+      background-color: var(--danger-light);
+      border-color: transparent;
+      color: var(--danger);
+    }
+
+    .btn-header-action span {
+      display: none;
+    }
+
+    @media (min-width: 540px) {
+      .btn-header-action span {
+        display: inline;
+      }
+    }
+
+    /* ==========================================================================
+       6. BARRE DE PROGRESSION DYNAMIQUE
+       ========================================================================== */
+    .progress-section {
+      margin-bottom: 1.35rem;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-light);
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-md);
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      color: var(--text-secondary);
+    }
+
+    .progress-percent {
+      color: var(--primary);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 9px;
+      background-color: var(--border-light);
+      border-radius: var(--radius-full);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), var(--success));
+      border-radius: var(--radius-full);
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* ==========================================================================
+       7. FORMULAIRE D'AJOUT RAPIDE
+       ========================================================================== */
+    .add-task-form {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      margin-bottom: 1.25rem;
+    }
+
+    @media (min-width: 620px) {
+      .add-task-form {
+        flex-direction: row;
+        align-items: stretch;
+      }
+    }
+
+    .task-input-wrapper {
+      flex: 1;
+      display: flex;
+    }
+
+    .task-input {
+      width: 100%;
+      padding: 0.72rem 1rem;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-color);
+      background-color: var(--bg-surface);
+      font-size: 0.95rem;
+      transition: var(--transition);
+    }
+
+    .task-input:focus {
+      border-color: var(--border-focus);
+      box-shadow: 0 0 0 3px var(--primary-light);
+    }
+
+    .add-controls-row {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .category-select {
+      padding: 0.72rem 0.85rem;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-color);
+      background-color: var(--bg-surface);
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      flex: 1;
+    }
+
+    @media (min-width: 620px) {
+      .category-select {
+        flex: initial;
+        min-width: 135px;
+      }
+    }
+
+    .btn-add-task {
+      padding: 0.72rem 1.25rem;
+      border-radius: var(--radius-md);
+      background-color: var(--primary);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.92rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      white-space: nowrap;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-add-task:hover {
+      background-color: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-add-task:active {
+      transform: translateY(0);
+    }
+
+    /* ==========================================================================
+       8. BARRE D'OUTILS (FILTRES STATUT, ÉTIQUETTE, RECHERCHE, TRI AUTO)
+       ========================================================================== */
+    .toolbar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      padding-bottom: 0.9rem;
+      margin-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    @media (min-width: 740px) {
+      .toolbar-row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .filter-pills {
+      display: inline-flex;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-light);
+      padding: 0.22rem;
+      border-radius: var(--radius-md);
+      gap: 0.2rem;
+      align-self: flex-start;
+    }
+
+    .filter-pill {
+      padding: 0.35rem 0.75rem;
+      border-radius: var(--radius-sm);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .filter-pill:hover {
+      color: var(--text-primary);
+    }
+
+    .filter-pill.active {
+      background-color: var(--bg-surface);
+      color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .search-filter-group {
+      display: flex;
+      gap: 0.5rem;
+      flex: 1;
+      justify-content: flex-end;
+    }
+
+    .filter-category-select {
+      padding: 0.42rem 0.65rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-light);
+      background-color: var(--bg-input);
+      font-size: 0.83rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .search-box {
+      position: relative;
+      flex: 1;
+      max-width: 100%;
+    }
+
+    @media (min-width: 740px) {
+      .search-box {
+        max-width: 210px;
+      }
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 0.7rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 0.42rem 0.75rem 0.42rem 2.1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-light);
+      background-color: var(--bg-input);
+      font-size: 0.84rem;
+    }
+
+    .search-input:focus {
+      background-color: var(--bg-surface);
+      border-color: var(--border-focus);
+    }
+
+    .auto-sort-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.45rem;
+      font-size: 0.81rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.85rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .auto-sort-toggle input {
+      accent-color: var(--primary);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       9. LISTE DES TÂCHES & ANIMATIONS DE COCHE
+       ========================================================================== */
+    .task-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      padding: 0.75rem 0.85rem;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      transition: var(--transition);
+      animation: fadeSlideIn 0.2s ease-out;
+    }
+
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .task-item:hover {
+      border-color: var(--border-color);
+      background-color: var(--bg-surface-hover);
+    }
+
+    .task-item.dragging {
+      opacity: 0.45;
+      border: 1.5px dashed var(--primary);
+    }
+
+    .task-item.drag-over {
+      border-top: 2.5px solid var(--primary);
+    }
+
+    /* Case à cocher animée */
+    .custom-checkbox {
+      position: relative;
+      width: 22px;
+      height: 22px;
+      flex-shrink: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .custom-checkbox input {
+      position: absolute;
+      opacity: 0;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      margin: 0;
+      z-index: 2;
+    }
+
+    .checkbox-visual {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 2px solid var(--text-muted);
+      background-color: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+      color: #ffffff;
+    }
+
+    .custom-checkbox:hover .checkbox-visual {
+      border-color: var(--primary);
+    }
+
+    .custom-checkbox input:checked + .checkbox-visual {
+      background-color: var(--success);
+      border-color: var(--success);
+      transform: scale(1.08);
+    }
+
+    .checkbox-visual svg {
+      opacity: 0;
+      transform: scale(0.4) rotate(-10deg);
+      transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .custom-checkbox input:checked + .checkbox-visual svg {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+
+    /* Contenu de la tâche */
+    .task-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .task-text {
+      font-size: 0.96rem;
+      color: var(--text-primary);
+      word-break: break-word;
+      transition: var(--transition);
+      cursor: pointer;
+    }
+
+    .task-item.completed .task-text {
+      text-decoration: line-through;
+      color: var(--text-muted);
+      opacity: 0.72;
+    }
+
+    .task-item.completed .category-badge {
+      opacity: 0.6;
+    }
+
+    /* Édition en ligne */
+    .task-edit-form {
+      display: flex;
+      flex-wrap: wrap;
+      flex: 1;
+      gap: 0.4rem;
+      min-width: 0;
+    }
+
+    .task-edit-input {
+      flex: 1;
+      min-width: 140px;
+      padding: 0.35rem 0.6rem;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border-focus);
+      background-color: var(--bg-surface);
+      font-size: 0.94rem;
+    }
+
+    .task-edit-select {
+      padding: 0.35rem 0.5rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-input);
+      font-size: 0.82rem;
+    }
+
+    /* Badges des 6 étiquettes */
+    .category-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.16rem 0.58rem;
+      border-radius: var(--radius-full);
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+
+    .cat-general { background-color: var(--cat-general-bg); color: var(--cat-general-text); }
+    .cat-urgent  { background-color: var(--cat-urgent-bg);  color: var(--cat-urgent-text); }
+    .cat-courses { background-color: var(--cat-courses-bg); color: var(--cat-courses-text); }
+    .cat-maison  { background-color: var(--cat-maison-bg);  color: var(--cat-maison-text); }
+    .cat-travail { background-color: var(--cat-travail-bg); color: var(--cat-travail-text); }
+    .cat-perso   { background-color: var(--cat-perso-bg);   color: var(--cat-perso-text); }
+
+    /* Actions individuelles */
+    .task-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.15rem;
+      flex-shrink: 0;
+    }
+
+    .task-action-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius-sm);
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .task-action-btn:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .task-action-btn:disabled {
+      opacity: 0.25;
+      cursor: not-allowed;
+    }
+
+    .task-action-btn.delete:hover {
+      background-color: var(--danger-light);
+      color: var(--danger);
+    }
+
+    .drag-handle {
+      cursor: grab;
+      color: var(--text-muted);
+      display: none;
+      padding: 0.2rem;
+    }
+
+    @media (min-width: 540px) {
+      .drag-handle {
+        display: inline-flex;
+      }
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 2.5rem 1rem;
+      color: var(--text-muted);
+    }
+
+    .empty-state svg {
+      margin: 0 auto 0.75rem;
+      opacity: 0.45;
+    }
+
+    .empty-state p {
+      font-size: 0.95rem;
+      font-weight: 500;
+    }
+
+    /* ==========================================================================
+       10. ACTIONS GROUPÉES & EXPORT / PORTABILITÉ
+       ========================================================================== */
+    .bulk-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-light);
+    }
+
+    .bulk-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .btn-secondary {
+      padding: 0.46rem 0.82rem;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-light);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .btn-secondary.danger:hover {
+      background-color: var(--danger-light);
+      border-color: transparent;
+      color: var(--danger);
+    }
+
+    .portability-card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-light);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .portability-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.9rem;
+    }
+
+    .portability-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .autosave-badge {
+      font-size: 0.74rem;
+      color: var(--success);
+      background-color: rgba(16, 185, 129, 0.14);
+      padding: 0.2rem 0.65rem;
+      border-radius: var(--radius-full);
+      font-weight: 600;
+    }
+
+    .portability-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.6rem;
+    }
+
+    @media (min-width: 640px) {
+      .portability-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .btn-export-html {
+      grid-column: 1 / -1;
+      padding: 0.78rem 1rem;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--primary), #4f46e5);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.92rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-export-html:hover {
+      opacity: 0.94;
+      transform: translateY(-1px);
+    }
+
+    .btn-portability {
+      padding: 0.6rem 0.85rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-light);
+      background-color: var(--bg-input);
+      color: var(--text-secondary);
+      font-size: 0.83rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+
+    .btn-portability:hover {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    /* ==========================================================================
+       11. TOASTS & MODALE PERSONNALISÉE (SANS ALERT/CONFIRM/PROMPT)
+       ========================================================================== */
+    .toast-container {
+      position: fixed;
+      bottom: 1.25rem;
+      right: 1.25rem;
+      left: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      z-index: 1000;
+      pointer-events: none;
+    }
+
+    @media (min-width: 640px) {
+      .toast-container {
+        left: auto;
+        align-items: flex-end;
+      }
+    }
+
+    .toast {
+      background-color: var(--text-primary);
+      color: var(--bg-surface);
+      padding: 0.72rem 1.15rem;
+      border-radius: var(--radius-md);
+      font-size: 0.88rem;
+      font-weight: 500;
+      box-shadow: var(--shadow-lg);
+      animation: toastIn 0.25s ease-out;
+      pointer-events: auto;
+      max-width: 380px;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(3px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 999;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-lg);
+      padding: 1.5rem;
+      width: 100%;
+      max-width: 410px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .modal-title {
+      font-size: 1.12rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .modal-desc {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-bottom: 1rem;
+    }
+
+    .modal-input {
+      width: 100%;
+      padding: 0.65rem 0.85rem;
+      border-radius: var(--radius-md);
+      border: 1.5px solid var(--border-color);
+      background-color: var(--bg-surface);
+      margin-bottom: 1.15rem;
+      font-size: 0.95rem;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+
+    .btn-modal-primary {
+      padding: 0.55rem 1rem;
+      border-radius: var(--radius-sm);
+      background-color: var(--primary);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+
+    .btn-modal-danger {
+      padding: 0.55rem 1rem;
+      border-radius: var(--radius-sm);
+      background-color: var(--danger);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- ======================================================================
+         SECTION EN-TÊTE : Logo, titre et bouton de bascule Clair / Sombre
+         ====================================================================== -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L22 4"></path>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>Ma Checklist</h1>
+          <p class="brand-subtitle">Organisez vos tâches simplement, même hors-ligne</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="storageModeIndicator" class="storage-pill" title="Mode de sauvegarde actif">Stockage local</span>
+        <button id="themeToggleBtn" class="icon-btn" type="button" title="Changer le thème (clair / sombre)" aria-label="Changer le thème"></button>
+      </div>
+    </header>
+
+    <!-- ======================================================================
+         SECTION MULTI-LISTES : Onglets de navigation et création de liste
+         ====================================================================== -->
+    <nav class="lists-nav-wrapper" aria-label="Vos listes">
+      <div id="listsTabs" class="lists-tabs"></div>
+      <button id="newListBtn" class="btn-new-list" type="button">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+        Nouvelle liste
+      </button>
+    </nav>
+
+    <!-- ======================================================================
+         SECTION PRINCIPALE : Gestion de la liste active et des tâches
+         ====================================================================== -->
+    <main class="card">
+      <!-- En-tête de la liste active : Titre modifiable, Renommer, Dupliquer, Supprimer -->
+      <div class="list-header">
+        <div id="listTitleContainer" class="list-title-group">
+          <h2 id="listTitleDisplay" class="list-title-display" title="Cliquez pour renommer cette liste">Ma liste principale</h2>
+        </div>
+        <div class="list-header-actions">
+          <button id="renameListBtn" class="btn-header-action" type="button" title="Renommer cette liste">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+            <span>Renommer</span>
+          </button>
+          <button id="duplicateListBtn" class="btn-header-action" type="button" title="Dupliquer cette liste">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            <span>Dupliquer</span>
+          </button>
+          <button id="deleteListBtn" class="btn-header-action danger" type="button" title="Supprimer cette liste">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+            <span>Supprimer</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barre de progression dynamique -->
+      <section class="progress-section" aria-label="Progression">
+        <div class="progress-header">
+          <span id="progressText">0 / 0 tâche terminée</span>
+          <span id="progressPercent" class="progress-percent">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+      </section>
+
+      <!-- Formulaire d'ajout rapide (texte + étiquette + Entrée) -->
+      <form id="addTaskForm" class="add-task-form">
+        <div class="task-input-wrapper">
+          <input
+            type="text"
+            id="newTaskInput"
+            class="task-input"
+            placeholder="Ajouter une nouvelle tâche..."
+            autocomplete="off"
+            required
+          >
+        </div>
+        <div class="add-controls-row">
+          <select id="newTaskCategory" class="category-select" aria-label="Étiquette">
+            <option value="general">Général</option>
+            <option value="urgent">Urgent</option>
+            <option value="courses">Courses</option>
+            <option value="maison">Maison</option>
+            <option value="travail">Travail</option>
+            <option value="perso">Perso</option>
+          </select>
+          <button type="submit" class="btn-add-task">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            Ajouter
+          </button>
+        </div>
+      </form>
+
+      <!-- Barre d'outils : Filtres par statut, filtre par étiquette et recherche texte -->
+      <div class="toolbar-row">
+        <div class="filter-pills" role="tablist" aria-label="Filtrer les tâches">
+          <button type="button" class="filter-pill active" data-filter="all">Toutes</button>
+          <button type="button" class="filter-pill" data-filter="todo">À faire</button>
+          <button type="button" class="filter-pill" data-filter="done">Cochées</button>
+        </div>
+
+        <div class="search-filter-group">
+          <select id="categoryFilterSelect" class="filter-category-select" aria-label="Filtrer par étiquette">
+            <option value="all">Toutes étiquettes</option>
+            <option value="general">Général</option>
+            <option value="urgent">Urgent</option>
+            <option value="courses">Courses</option>
+            <option value="maison">Maison</option>
+            <option value="travail">Travail</option>
+            <option value="perso">Perso</option>
+          </select>
+
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="search" id="searchInput" class="search-input" placeholder="Rechercher...">
+          </div>
+        </div>
+      </div>
+
+      <!-- Option : déplacer automatiquement les tâches cochées en bas -->
+      <label class="auto-sort-toggle">
+        <input type="checkbox" id="moveCompletedBottomCheck">
+        <span>Déplacer automatiquement les tâches cochées en bas de liste</span>
+      </label>
+
+      <!-- Liste des tâches -->
+      <ul id="taskList" class="task-list"></ul>
+
+      <!-- Actions groupées -->
+      <div class="bulk-actions">
+        <div class="bulk-group">
+          <button type="button" id="checkAllBtn" class="btn-secondary">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+            Tout cocher
+          </button>
+          <button type="button" id="uncheckAllBtn" class="btn-secondary">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect></svg>
+            Tout décocher
+          </button>
+        </div>
+        <button type="button" id="deleteCompletedBtn" class="btn-secondary danger">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+          Supprimer les cochées
+        </button>
+      </div>
+    </main>
+
+    <!-- ======================================================================
+         SECTION EXPORT & PORTABILITÉ : HTML autonome, texte brut et JSON
+         ====================================================================== -->
+    <section class="portability-card" aria-label="Export et portabilité">
+      <div class="portability-header">
+        <h3 class="portability-title">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+          Export & Portabilité
+        </h3>
+        <span class="autosave-badge">Sauvegarde auto active</span>
+      </div>
+
+      <div class="portability-grid">
+        <button type="button" id="downloadHtmlBtn" class="btn-export-html">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+          Télécharger en .html autonome
+        </button>
+
+        <button type="button" id="copyTextBtn" class="btn-portability">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          Copier en texte
+        </button>
+
+        <button type="button" id="exportJsonBtn" class="btn-portability">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
+          Exporter JSON
+        </button>
+
+        <button type="button" id="importJsonBtn" class="btn-portability">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+          Importer JSON
+        </button>
+        <input type="file" id="importFileInput" accept=".json,application/json" style="display: none;">
+      </div>
+    </section>
+  </div>
+
+  <!-- Conteneur des notifications temporaires (Toasts) -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Modale personnalisée (remplace alert / confirm / prompt) -->
+  <div id="customModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="modalTitle" class="modal-title">Titre</h3>
+      <p id="modalDesc" class="modal-desc"></p>
+      <input type="text" id="modalInput" class="modal-input" style="display: none;">
+      <div class="modal-actions">
+        <button type="button" id="modalCancelBtn" class="btn-secondary">Annuler</button>
+        <button type="button" id="modalConfirmBtn" class="btn-modal-primary">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       DONNÉES EMBARQUÉES POUR L'EXPORT .HTML AUTONOME
+       ======================================================================== -->
+  <script id="embedded-app-data" type="application/json">null</script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         1. GESTIONNAIRE DE STOCKAGE SÉCURISÉ (AVEC REPLI EN MÉMOIRE VIVE)
+         Évite toute exception SecurityError dans les iframes ou environnements
+         sandboxés où localStorage est bloqué par le navigateur.
+         ====================================================================== */
+      const SafeStorage = (function () {
+        const memoryFallback = new Map();
+        let isLocalStorageAvailable = false;
+
+        try {
+          const testKey = '__checklist_storage_test__';
+          window.localStorage.setItem(testKey, '1');
+          window.localStorage.removeItem(testKey);
+          isLocalStorageAvailable = true;
+        } catch (err) {
+          isLocalStorageAvailable = false;
+        }
+
+        return {
+          isPersistent: function () {
+            return isLocalStorageAvailable;
+          },
+          getItem: function (key) {
+            if (isLocalStorageAvailable) {
+              try {
+                return window.localStorage.getItem(key);
+              } catch (err) {
+                isLocalStorageAvailable = false;
+              }
+            }
+            return memoryFallback.has(key) ? memoryFallback.get(key) : null;
+          },
+          setItem: function (key, value) {
+            memoryFallback.set(key, String(value));
+            if (isLocalStorageAvailable) {
+              try {
+                window.localStorage.setItem(key, String(value));
+              } catch (err) {
+                isLocalStorageAvailable = false;
+              }
+            }
+          }
+        };
+      })();
+
+      /* ======================================================================
+         2. CONSTANTES, CATÉGORIES & ÉTAT PAR DÉFAUT
+         ====================================================================== */
+      const STORAGE_KEY = 'checklist_autonome_v2';
+      const THEME_KEY = 'checklist_theme_v2';
+
+      const CATEGORIES = {
+        general: { label: 'Général', className: 'cat-general' },
+        urgent:  { label: 'Urgent',  className: 'cat-urgent' },
+        courses: { label: 'Courses', className: 'cat-courses' },
+        maison:  { label: 'Maison',  className: 'cat-maison' },
+        travail: { label: 'Travail', className: 'cat-travail' },
+        perso:   { label: 'Perso',   className: 'cat-perso' }
+      };
+
+      const DEFAULT_STATE = {
+        activeListId: 'list-exemple-1',
+        moveCompletedToBottom: false,
+        lists: [
+          {
+            id: 'list-exemple-1',
+            title: 'Ma liste du jour',
+            tasks: [
+              { id: 't-1', text: 'Cochez cette tâche pour voir la barre de progression avancer', category: 'general', completed: false },
+              { id: 't-2', text: 'Finaliser le dossier client avant 16h', category: 'urgent', completed: false },
+              { id: 't-3', text: 'Acheter fruits frais, pain complet et café', category: 'courses', completed: false },
+              { id: 't-4', text: 'Arroser les plantes du salon', category: 'maison', completed: false },
+              { id: 't-5', text: 'Préparer la réunion d’équipe de demain', category: 'travail', completed: false },
+              { id: 't-6', text: 'Télécharger cette checklist en .html autonome', category: 'perso', completed: true }
+            ]
+          },
+          {
+            id: 'list-exemple-2',
+            title: 'Courses de la semaine',
+            tasks: [
+              { id: 't-7', text: 'Légumes de saison & salade', category: 'courses', completed: false },
+              { id: 't-8', text: 'Lait, œufs et fromage', category: 'courses', completed: false },
+              { id: 't-9', text: 'Lessive écologique', category: 'maison', completed: true }
+            ]
+          }
+        ]
+      };
+
+      let state = null;
+      let currentStatusFilter = 'all';   // 'all' | 'todo' | 'done'
+      let currentCategoryFilter = 'all'; // 'all' | clé de CATEGORIES
+      let searchQuery = '';
+      let editingTaskId = null;
+      let draggedTaskId = null;
+
+      /* ======================================================================
+         3. FONCTIONS UTILITAIRES (ID, ÉCHAPPEMENT HTML, TOASTS, MODALE)
+         ====================================================================== */
+      function generateId(prefix) {
+        return `${prefix || 'id'}-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+      }
+
+      function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      /**
+       * Affiche une notification temporaire en bas de l'écran.
+       */
+      function showToast(message) {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          toast.style.transition = 'all 0.25s ease';
+          setTimeout(() => toast.remove(), 260);
+        }, 2800);
+      }
+
+      /**
+       * Ouvre une boîte de dialogue modale personnalisée (remplace alert/confirm/prompt).
+       */
+      function openModal(options) {
+        const {
+          title,
+          desc = '',
+          showInput = false,
+          inputValue = '',
+          inputPlaceholder = '',
+          confirmText = 'Confirmer',
+          isDanger = false
+        } = options;
+
+        return new Promise((resolve) => {
+          const modal = document.getElementById('customModal');
+          const titleEl = document.getElementById('modalTitle');
+          const descEl = document.getElementById('modalDesc');
+          const inputEl = document.getElementById('modalInput');
+          const cancelBtn = document.getElementById('modalCancelBtn');
+          const confirmBtn = document.getElementById('modalConfirmBtn');
+
+          titleEl.textContent = title;
+          descEl.textContent = desc;
+          descEl.style.display = desc ? 'block' : 'none';
+
+          if (showInput) {
+            inputEl.style.display = 'block';
+            inputEl.value = inputValue;
+            inputEl.placeholder = inputPlaceholder;
+          } else {
+            inputEl.style.display = 'none';
+          }
+
+          confirmBtn.textContent = confirmText;
+          confirmBtn.className = isDanger ? 'btn-modal-danger' : 'btn-modal-primary';
+
+          modal.classList.add('open');
+          if (showInput) {
+            setTimeout(() => {
+              inputEl.focus();
+              inputEl.select();
+            }, 40);
+          } else {
+            confirmBtn.focus();
+          }
+
+          function cleanup(result) {
+            modal.classList.remove('open');
+            cancelBtn.removeEventListener('click', onCancel);
+            confirmBtn.removeEventListener('click', onConfirm);
+            inputEl.removeEventListener('keydown', onKey);
+            modal.removeEventListener('click', onBackdrop);
+            resolve(result);
+          }
+
+          function onCancel() {
+            cleanup(null);
+          }
+
+          function onConfirm() {
+            if (showInput) {
+              const val = inputEl.value.trim();
+              if (!val) {
+                inputEl.focus();
+                return;
+              }
+              cleanup(val);
+            } else {
+              cleanup(true);
+            }
+          }
+
+          function onKey(e) {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              onConfirm();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              onCancel();
+            }
+          }
+
+          function onBackdrop(e) {
+            if (e.target === modal) {
+              onCancel();
+            }
+          }
+
+          cancelBtn.addEventListener('click', onCancel);
+          confirmBtn.addEventListener('click', onConfirm);
+          inputEl.addEventListener('keydown', onKey);
+          modal.addEventListener('click', onBackdrop);
+        });
+      }
+
+      /* ======================================================================
+         4. CHARGEMENT & SAUVEGARDE DE L'ÉTAT DE L'APPLICATION
+         ====================================================================== */
+      function loadState() {
+        // Priorité 1 : Données embarquées dans un fichier .html téléchargé
+        try {
+          const embeddedEl = document.getElementById('embedded-app-data');
+          if (embeddedEl && embeddedEl.textContent.trim() !== 'null') {
+            const embeddedData = JSON.parse(embeddedEl.textContent);
+            if (embeddedData && Array.isArray(embeddedData.lists) && embeddedData.lists.length > 0) {
+              state = embeddedData;
+              saveState();
+              return;
+            }
+          }
+        } catch (err) {
+          // Ignorer si le bloc embarqué est vide ou malformé
+        }
+
+        // Priorité 2 : Sauvegarde locale (SafeStorage)
+        try {
+          const raw = SafeStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.lists) && parsed.lists.length > 0) {
+              state = parsed;
+              return;
+            }
+          }
+        } catch (err) {
+          // Repli sur l'état par défaut en cas de données corrompues
+        }
+
+        // Priorité 3 : Listes d'exemple au premier lancement
+        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        saveState();
+      }
+
+      function saveState() {
+        SafeStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+
+      function getActiveList() {
+        let list = state.lists.find(l => l.id === state.activeListId);
+        if (!list && state.lists.length > 0) {
+          list = state.lists[0];
+          state.activeListId = list.id;
+        }
+        return list;
+      }
+
+      /* ======================================================================
+         5. GESTION DU THÈME CLAIR / SOMBRE
+         ====================================================================== */
+      function initTheme() {
+        const savedTheme = SafeStorage.getItem(THEME_KEY);
+        let prefersDark = false;
+        try {
+          prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        } catch (err) {
+          prefersDark = false;
+        }
+        applyTheme(savedTheme || (prefersDark ? 'dark' : 'light'));
+
+        const indicator = document.getElementById('storageModeIndicator');
+        if (indicator) {
+          indicator.textContent = SafeStorage.isPersistent() ? 'Stockage local' : 'Mode mémoire (sandbox)';
+        }
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        SafeStorage.setItem(THEME_KEY, theme);
+        const btn = document.getElementById('themeToggleBtn');
+        if (theme === 'dark') {
+          btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`;
+        } else {
+          btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
+        }
+      }
+
+      /* ======================================================================
+         6. RENDU DE L'INTERFACE UTILISATEUR
+         ====================================================================== */
+      function render() {
+        const activeList = getActiveList();
+        renderTabs();
+        renderListHeader(activeList);
+        renderProgress(activeList);
+        renderTasks(activeList);
+        document.getElementById('moveCompletedBottomCheck').checked = !!state.moveCompletedToBottom;
+      }
+
+      /**
+       * Affiche les onglets de navigation entre les différentes listes.
+       */
+      function renderTabs() {
+        const tabsContainer = document.getElementById('listsTabs');
+        tabsContainer.innerHTML = '';
+
+        state.lists.forEach(list => {
+          const remainingCount = list.tasks.filter(t => !t.completed).length;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `list-tab ${list.id === state.activeListId ? 'active' : ''}`;
+          btn.innerHTML = `
+            <span>${escapeHtml(list.title)}</span>
+            <span class="tab-badge">${remainingCount}</span>
+          `;
+          btn.addEventListener('click', () => {
+            if (state.activeListId !== list.id) {
+              state.activeListId = list.id;
+              editingTaskId = null;
+              saveState();
+              render();
+            }
+          });
+          tabsContainer.appendChild(btn);
+        });
+      }
+
+      /**
+       * Affiche le titre de la liste active (cliquable pour édition en ligne)
+       * et ajuste la visibilité du bouton de suppression.
+       */
+      function renderListHeader(activeList) {
+        const container = document.getElementById('listTitleContainer');
+        container.innerHTML = '';
+
+        const h2 = document.createElement('h2');
+        h2.id = 'listTitleDisplay';
+        h2.className = 'list-title-display';
+        h2.title = 'Cliquez pour renommer cette liste';
+        h2.textContent = activeList.title;
+        h2.addEventListener('click', startInlineTitleEdit);
+
+        container.appendChild(h2);
+
+        const delBtn = document.getElementById('deleteListBtn');
+        delBtn.style.display = state.lists.length > 1 ? 'inline-flex' : 'none';
+      }
+
+      /**
+       * Active le champ d'édition directe du titre de la liste active.
+       */
+      function startInlineTitleEdit() {
+        const activeList = getActiveList();
+        const container = document.getElementById('listTitleContainer');
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'list-title-input';
+        input.value = activeList.title;
+
+        container.innerHTML = '';
+        container.appendChild(input);
+        input.focus();
+        input.select();
+
+        let committed = false;
+        const commitTitle = () => {
+          if (committed) return;
+          committed = true;
+          const newTitle = input.value.trim();
+          if (newTitle && newTitle !== activeList.title) {
+            activeList.title = newTitle;
+            saveState();
+            showToast('Liste renommée.');
+          }
+          render();
+        };
+
+        input.addEventListener('blur', commitTitle);
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commitTitle();
+          } else if (e.key === 'Escape') {
+            committed = true;
+            render();
+          }
+        });
+      }
+
+      /**
+       * Met à jour la barre de progression et le compteur de tâches terminées.
+       */
+      function renderProgress(activeList) {
+        const total = activeList.tasks.length;
+        const completed = activeList.tasks.filter(t => t.completed).length;
+        const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+
+        const label = total <= 1 ? 'tâche terminée' : 'tâches terminées';
+        document.getElementById('progressText').textContent = `${completed} / ${total} ${label}`;
+        document.getElementById('progressPercent').textContent = `${percent}%`;
+        document.getElementById('progressFill').style.width = `${percent}%`;
+      }
+
+      /**
+       * Affiche la liste filtrée et ordonnée des tâches.
+       */
+      function renderTasks(activeList) {
+        const listEl = document.getElementById('taskList');
+        listEl.innerHTML = '';
+
+        // Tri optionnel des tâches cochées vers le bas
+        let tasksToDisplay = [...activeList.tasks];
+        if (state.moveCompletedToBottom) {
+          const todoTasks = tasksToDisplay.filter(t => !t.completed);
+          const doneTasks = tasksToDisplay.filter(t => t.completed);
+          tasksToDisplay = [...todoTasks, ...doneTasks];
+        }
+
+        // Filtrage combiné : statut, étiquette et recherche texte
+        const query = searchQuery.toLowerCase().trim();
+        const filteredTasks = tasksToDisplay.filter(task => {
+          if (currentStatusFilter === 'todo' && task.completed) return false;
+          if (currentStatusFilter === 'done' && !task.completed) return false;
+          if (currentCategoryFilter !== 'all' && task.category !== currentCategoryFilter) return false;
+          if (query && !task.text.toLowerCase().includes(query)) return false;
+          return true;
+        });
+
+        if (filteredTasks.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.innerHTML = `
+            <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="9" y1="15" x2="15" y2="15"></line>
+            </svg>
+            <p>${activeList.tasks.length === 0 ? 'Cette liste est vide. Ajoutez une tâche ci-dessus !' : 'Aucune tâche ne correspond aux filtres sélectionnés.'}</p>
+          `;
+          listEl.appendChild(empty);
+          return;
+        }
+
+        const isFiltering = currentStatusFilter !== 'all' || currentCategoryFilter !== 'all' || query !== '';
+
+        filteredTasks.forEach((task) => {
+          const realIndex = activeList.tasks.findIndex(t => t.id === task.id);
+          const li = document.createElement('li');
+          li.className = `task-item ${task.completed ? 'completed' : ''}`;
+          li.dataset.id = task.id;
+
+          // Activation du glisser-déposer lorsqu'aucun filtre n'est actif
+          if (!isFiltering) {
+            li.draggable = true;
+            li.addEventListener('dragstart', handleDragStart);
+            li.addEventListener('dragover', handleDragOver);
+            li.addEventListener('dragleave', handleDragLeave);
+            li.addEventListener('drop', handleDrop);
+            li.addEventListener('dragend', handleDragEnd);
+          }
+
+          // Poignée visuelle de glisser-déposer
+          if (!isFiltering) {
+            const dragSpan = document.createElement('span');
+            dragSpan.className = 'drag-handle';
+            dragSpan.title = 'Glisser pour réorganiser';
+            dragSpan.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="6" r="1"></circle><circle cx="9" cy="12" r="1"></circle><circle cx="9" cy="18" r="1"></circle><circle cx="15" cy="6" r="1"></circle><circle cx="15" cy="12" r="1"></circle><circle cx="15" cy="18" r="1"></circle></svg>`;
+            li.appendChild(dragSpan);
+          }
+
+          // Case à cocher animée
+          const checkboxLabel = document.createElement('label');
+          checkboxLabel.className = 'custom-checkbox';
+          checkboxLabel.innerHTML = `
+            <input type="checkbox" ${task.completed ? 'checked' : ''} aria-label="Cocher la tâche">
+            <span class="checkbox-visual">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+            </span>
+          `;
+          checkboxLabel.querySelector('input').addEventListener('change', () => toggleTask(task.id));
+          li.appendChild(checkboxLabel);
+
+          // Mode édition en ligne ou affichage standard
+          if (editingTaskId === task.id) {
+            const editForm = document.createElement('form');
+            editForm.className = 'task-edit-form';
+
+            const editInput = document.createElement('input');
+            editInput.type = 'text';
+            editInput.className = 'task-edit-input';
+            editInput.value = task.text;
+
+            const editSelect = document.createElement('select');
+            editSelect.className = 'task-edit-select';
+            Object.entries(CATEGORIES).forEach(([key, val]) => {
+              const opt = document.createElement('option');
+              opt.value = key;
+              opt.textContent = val.label;
+              if (task.category === key) opt.selected = true;
+              editSelect.appendChild(opt);
+            });
+
+            const saveBtn = document.createElement('button');
+            saveBtn.type = 'submit';
+            saveBtn.className = 'task-action-btn';
+            saveBtn.title = 'Valider';
+            saveBtn.style.color = 'var(--success)';
+            saveBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+
+            editForm.appendChild(editInput);
+            editForm.appendChild(editSelect);
+            editForm.appendChild(saveBtn);
+
+            editForm.addEventListener('submit', (e) => {
+              e.preventDefault();
+              const newText = editInput.value.trim();
+              if (newText) {
+                task.text = newText;
+                task.category = editSelect.value;
+              }
+              editingTaskId = null;
+              saveState();
+              render();
+            });
+
+            editInput.addEventListener('keydown', (e) => {
+              if (e.key === 'Escape') {
+                editingTaskId = null;
+                render();
+              }
+            });
+
+            li.appendChild(editForm);
+            setTimeout(() => editInput.focus(), 20);
+          } else {
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'task-content';
+
+            const textSpan = document.createElement('span');
+            textSpan.className = 'task-text';
+            textSpan.textContent = task.text;
+            textSpan.title = 'Cliquer pour modifier cette tâche';
+            textSpan.addEventListener('click', () => {
+              editingTaskId = task.id;
+              render();
+            });
+
+            const catInfo = CATEGORIES[task.category] || CATEGORIES.general;
+            const badge = document.createElement('span');
+            badge.className = `category-badge ${catInfo.className}`;
+            badge.textContent = catInfo.label;
+
+            contentDiv.appendChild(textSpan);
+            contentDiv.appendChild(badge);
+            li.appendChild(contentDiv);
+
+            // Boutons d'action : Modifier, Monter, Descendre, Supprimer
+            const actionsDiv = document.createElement('div');
+            actionsDiv.className = 'task-actions';
+
+            const editBtn = document.createElement('button');
+            editBtn.type = 'button';
+            editBtn.className = 'task-action-btn';
+            editBtn.title = 'Modifier';
+            editBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
+            editBtn.addEventListener('click', () => {
+              editingTaskId = task.id;
+              render();
+            });
+
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.className = 'task-action-btn';
+            upBtn.title = 'Monter';
+            upBtn.disabled = isFiltering || realIndex === 0;
+            upBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>`;
+            upBtn.addEventListener('click', () => moveTask(realIndex, -1));
+
+            const downBtn = document.createElement('button');
+            downBtn.type = 'button';
+            downBtn.className = 'task-action-btn';
+            downBtn.title = 'Descendre';
+            downBtn.disabled = isFiltering || realIndex === activeList.tasks.length - 1;
+            downBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+            downBtn.addEventListener('click', () => moveTask(realIndex, 1));
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'task-action-btn delete';
+            delBtn.title = 'Supprimer';
+            delBtn.innerHTML = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+            delBtn.addEventListener('click', () => deleteTask(task.id));
+
+            actionsDiv.appendChild(editBtn);
+            actionsDiv.appendChild(upBtn);
+            actionsDiv.appendChild(downBtn);
+            actionsDiv.appendChild(delBtn);
+            li.appendChild(actionsDiv);
+          }
+
+          listEl.appendChild(li);
+        });
+      }
+
+      /* ======================================================================
+         7. ACTIONS SUR LES TÂCHES & GLISSER-DÉPOSER (DRAG & DROP)
+         ====================================================================== */
+      function addTask(text, category) {
+        const activeList = getActiveList();
+        activeList.tasks.unshift({
+          id: generateId('task'),
+          text: text.trim(),
+          category: category || 'general',
+          completed: false
+        });
+        saveState();
+        render();
+      }
+
+      function toggleTask(taskId) {
+        const activeList = getActiveList();
+        const task = activeList.tasks.find(t => t.id === taskId);
+        if (task) {
+          task.completed = !task.completed;
+          saveState();
+          render();
+        }
+      }
+
+      function deleteTask(taskId) {
+        const activeList = getActiveList();
+        activeList.tasks = activeList.tasks.filter(t => t.id !== taskId);
+        saveState();
+        render();
+      }
+
+      function moveTask(index, direction) {
+        const activeList = getActiveList();
+        const targetIndex = index + direction;
+        if (targetIndex < 0 || targetIndex >= activeList.tasks.length) return;
+        const [moved] = activeList.tasks.splice(index, 1);
+        activeList.tasks.splice(targetIndex, 0, moved);
+        saveState();
+        render();
+      }
+
+      function handleDragStart(e) {
+        draggedTaskId = this.dataset.id;
+        this.classList.add('dragging');
+        e.dataTransfer.effectAllowed = 'move';
+      }
+
+      function handleDragOver(e) {
+        e.preventDefault();
+        if (this.dataset.id !== draggedTaskId) {
+          this.classList.add('drag-over');
+        }
+      }
+
+      function handleDragLeave() {
+        this.classList.remove('drag-over');
+      }
+
+      function handleDrop(e) {
+        e.preventDefault();
+        this.classList.remove('drag-over');
+        const targetId = this.dataset.id;
+        if (!draggedTaskId || draggedTaskId === targetId) return;
+
+        const activeList = getActiveList();
+        const fromIdx = activeList.tasks.findIndex(t => t.id === draggedTaskId);
+        const toIdx = activeList.tasks.findIndex(t => t.id === targetId);
+        if (fromIdx > -1 && toIdx > -1) {
+          const [moved] = activeList.tasks.splice(fromIdx, 1);
+          activeList.tasks.splice(toIdx, 0, moved);
+          saveState();
+          render();
+        }
+      }
+
+      function handleDragEnd() {
+        this.classList.remove('dragging');
+        document.querySelectorAll('.task-item').forEach(el => el.classList.remove('drag-over'));
+        draggedTaskId = null;
+      }
+
+      /* ======================================================================
+         8. EXPORT & PORTABILITÉ (.HTML AUTONOME, TEXTE BRUT, JSON)
+         ====================================================================== */
+      /**
+       * Génère et télécharge un fichier checklist.html autonome contenant
+       * directement l'état actuel de toutes les listes embarqué dans le script.
+       */
+      function downloadStandaloneHtml() {
+        const docClone = document.documentElement.cloneNode(true);
+
+        // Nettoyage des éléments transitoires avant sérialisation
+        const toastContainer = docClone.querySelector('#toastContainer');
+        if (toastContainer) toastContainer.innerHTML = '';
+
+        const modal = docClone.querySelector('#customModal');
+        if (modal) modal.classList.remove('open');
+
+        // Embarquement sécurisé des données JSON dans la balise dédiée
+        const embeddedScript = docClone.querySelector('#embedded-app-data');
+        if (embeddedScript) {
+          embeddedScript.textContent = JSON.stringify(state).replace(/<\/script>/gi, '<\\/script>');
+        }
+
+        const fullHtml = '<!DOCTYPE html>\n' + docClone.outerHTML;
+        const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'checklist.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast('Fichier checklist.html autonome téléchargé !');
+      }
+
+      /**
+       * Copie la liste active dans le presse-papiers au format [ ] / [x].
+       */
+      function copyListAsText() {
+        const activeList = getActiveList();
+        if (activeList.tasks.length === 0) {
+          showToast('La liste est vide.');
+          return;
+        }
+
+        const lines = [
+          `📋 ${activeList.title}`,
+          ...activeList.tasks.map(t => `${t.completed ? '[x]' : '[ ]'} ${t.text}`)
+        ];
+        const textToCopy = lines.join('\n');
+
+        const textarea = document.createElement('textarea');
+        textarea.value = textToCopy;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+
+        try {
+          document.execCommand('copy');
+          showToast('Liste copiée au format texte ([ ] / [x]) !');
+        } catch (err) {
+          showToast('Impossible de copier automatiquement.');
+        } finally {
+          document.body.removeChild(textarea);
+        }
+      }
+
+      /**
+       * Exporte toutes les listes au format JSON.
+       */
+      function exportJson() {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const dateStr = new Date().toISOString().slice(0, 10);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `checklist-sauvegarde-${dateStr}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Sauvegarde JSON exportée.');
+      }
+
+      /**
+       * Importe un fichier de sauvegarde JSON et met à jour l'application.
+       */
+      function handleImportJson(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const imported = JSON.parse(e.target.result);
+            if (!imported || !Array.isArray(imported.lists) || imported.lists.length === 0) {
+              throw new Error('Structure JSON invalide');
+            }
+            state = imported;
+            if (!state.activeListId) {
+              state.activeListId = state.lists[0].id;
+            }
+            saveState();
+            render();
+            showToast('Listes importées avec succès !');
+          } catch (err) {
+            showToast('Erreur : fichier JSON invalide ou corrompu.');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      /* ======================================================================
+         9. LIAISON DES ÉVÉNEMENTS UTILISATEUR
+         ====================================================================== */
+      function bindEvents() {
+        // Bascule thème clair / sombre
+        document.getElementById('themeToggleBtn').addEventListener('click', () => {
+          const current = document.documentElement.getAttribute('data-theme');
+          applyTheme(current === 'dark' ? 'light' : 'dark');
+        });
+
+        // Création d'une nouvelle liste
+        document.getElementById('newListBtn').addEventListener('click', async () => {
+          const name = await openModal({
+            title: 'Nouvelle liste',
+            desc: 'Entrez le nom de votre nouvelle liste de tâches :',
+            showInput: true,
+            inputPlaceholder: 'Ex. : Valise vacances, Travail, Courses...',
+            confirmText: 'Créer'
+          });
+          if (name) {
+            const newList = {
+              id: generateId('list'),
+              title: name,
+              tasks: []
+            };
+            state.lists.push(newList);
+            state.activeListId = newList.id;
+            saveState();
+            render();
+            showToast(`Liste « ${name} » créée.`);
+          }
+        });
+
+        // Bouton Renommer la liste active
+        document.getElementById('renameListBtn').addEventListener('click', startInlineTitleEdit);
+
+        // Bouton Dupliquer la liste active
+        document.getElementById('duplicateListBtn').addEventListener('click', () => {
+          const activeList = getActiveList();
+          const duplicatedList = {
+            id: generateId('list'),
+            title: `${activeList.title} (copie)`,
+            tasks: activeList.tasks.map(t => ({
+              id: generateId('task'),
+              text: t.text,
+              category: t.category,
+              completed: t.completed
+            }))
+          };
+          state.lists.push(duplicatedList);
+          state.activeListId = duplicatedList.id;
+          saveState();
+          render();
+          showToast('Liste dupliquée.');
+        });
+
+        // Suppression de la liste active
+        document.getElementById('deleteListBtn').addEventListener('click', async () => {
+          if (state.lists.length <= 1) return;
+          const activeList = getActiveList();
+          const confirmed = await openModal({
+            title: 'Supprimer cette liste ?',
+            desc: `Voulez-vous vraiment supprimer la liste « ${activeList.title} » et toutes ses tâches ?`,
+            confirmText: 'Supprimer',
+            isDanger: true
+          });
+          if (confirmed) {
+            state.lists = state.lists.filter(l => l.id !== activeList.id);
+            state.activeListId = state.lists[0].id;
+            saveState();
+            render();
+            showToast('Liste supprimée.');
+          }
+        });
+
+        // Ajout rapide d'une tâche
+        document.getElementById('addTaskForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('newTaskInput');
+          const catSelect = document.getElementById('newTaskCategory');
+          const text = input.value.trim();
+          if (!text) return;
+          addTask(text, catSelect.value);
+          input.value = '';
+          input.focus();
+        });
+
+        // Filtres par statut (Toutes / À faire / Cochées)
+        document.querySelectorAll('.filter-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.filter-pill').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentStatusFilter = btn.dataset.filter;
+            render();
+          });
+        });
+
+        // Filtre par étiquette
+        document.getElementById('categoryFilterSelect').addEventListener('change', (e) => {
+          currentCategoryFilter = e.target.value;
+          render();
+        });
+
+        // Recherche instantanée
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+          searchQuery = e.target.value;
+          render();
+        });
+
+        // Option déplacer automatiquement les cochées en bas
+        document.getElementById('moveCompletedBottomCheck').addEventListener('change', (e) => {
+          state.moveCompletedToBottom = e.target.checked;
+          saveState();
+          render();
+        });
+
+        // Actions groupées
+        document.getElementById('checkAllBtn').addEventListener('click', () => {
+          const activeList = getActiveList();
+          activeList.tasks.forEach(t => { t.completed = true; });
+          saveState();
+          render();
+        });
+
+        document.getElementById('uncheckAllBtn').addEventListener('click', () => {
+          const activeList = getActiveList();
+          activeList.tasks.forEach(t => { t.completed = false; });
+          saveState();
+          render();
+        });
+
+        document.getElementById('deleteCompletedBtn').addEventListener('click', async () => {
+          const activeList = getActiveList();
+          const completedCount = activeList.tasks.filter(t => t.completed).length;
+          if (completedCount === 0) {
+            showToast('Aucune tâche cochée à supprimer.');
+            return;
+          }
+          const confirmed = await openModal({
+            title: 'Supprimer les tâches cochées ?',
+            desc: `Supprimer définitivement ${completedCount} tâche(s) terminée(s) ?`,
+            confirmText: 'Supprimer',
+            isDanger: true
+          });
+          if (confirmed) {
+            activeList.tasks = activeList.tasks.filter(t => !t.completed);
+            saveState();
+            render();
+            showToast(`${completedCount} tâche(s) supprimée(s).`);
+          }
+        });
+
+        // Export & Portabilité
+        document.getElementById('downloadHtmlBtn').addEventListener('click', downloadStandaloneHtml);
+        document.getElementById('copyTextBtn').addEventListener('click', copyListAsText);
+        document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
+
+        const importInput = document.getElementById('importFileInput');
+        document.getElementById('importJsonBtn').addEventListener('click', () => importInput.click());
+        importInput.addEventListener('change', (e) => {
+          handleImportJson(e.target.files[0]);
+          importInput.value = '';
+        });
+      }
+
+      /* ======================================================================
+         10. INITIALISATION AU CHARGEMENT
+         ====================================================================== */
+      initTheme();
+      loadState();
+      bindEvents();
+      render();
+    })();
+  </script>
+</body>
+</html>
