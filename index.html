@@ -45,6 +45,7 @@
       --danger: #ef4444;
       --danger-soft: rgba(239, 68, 68, 0.12);
       --shadow-card: 0 4px 20px -2px rgba(15, 23, 42, 0.08);
+      color-scheme: light;
       --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
 
       /* Palette des 8 couleurs disponibles pour les types/étiquettes */
@@ -80,6 +81,7 @@
       --danger: #f87171;
       --danger-soft: rgba(248, 113, 113, 0.16);
       --shadow-card: 0 8px 28px -4px rgba(0, 0, 0, 0.45);
+      color-scheme: dark;
       --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
 
       --tag-slate-bg: rgba(148, 163, 184, 0.2);   --tag-slate-fg: #cbd5e1;
@@ -541,6 +543,32 @@
       border-color: transparent;
     }
 
+    .header-icon-btn.notif-btn {
+      position: relative;
+    }
+
+    .header-icon-btn.notif-active {
+      color: var(--success);
+      border-color: rgba(16, 185, 129, 0.35);
+      background-color: var(--success-soft);
+    }
+
+    .header-icon-btn.notif-blocked {
+      color: var(--danger);
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+
+    .notif-status-dot {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background-color: var(--success);
+      box-shadow: 0 0 0 2px var(--bg-card);
+    }
+
     .header-refresh-btn {
       height: 36px;
       padding: 0 10px;
@@ -856,16 +884,23 @@
     @media (min-width: 640px) {
       .add-form {
         flex-direction: row;
+        flex-wrap: wrap;
+      }
+
+      .add-form .add-input {
+        flex: 1 1 240px;
       }
     }
 
     .add-input {
       width: 100%;
-      font-size: 16px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border-color);
+      min-height: 42px;
+      padding: 9px 13px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border-color);
       background-color: var(--bg-control);
+      font-size: 16px;
+      transition: border-color 0.15s ease;
     }
 
     .add-input:focus {
@@ -875,13 +910,41 @@
 
     .add-row-bottom {
       display: flex;
-      gap: 6px;
-      flex-shrink: 0;
+      align-items: stretch;
+      gap: 7px;
+    }
+
+    .custom-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-color: var(--bg-control);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 8px 32px 8px 11px;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      background-image: var(--select-arrow);
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 15px;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .custom-select:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .add-row-bottom .custom-select {
+      flex: 1;
+      min-height: 42px;
     }
 
     .btn-manage-tags {
-      width: 40px;
-      min-height: 40px;
+      width: 42px;
+      min-height: 42px;
       border-radius: 10px;
       background-color: var(--bg-control);
       border: 1px solid var(--border-color);
@@ -898,53 +961,92 @@
       border-color: var(--primary);
     }
 
-    .custom-select {
-      appearance: none;
-      -webkit-appearance: none;
-      background-color: var(--bg-control);
-      border: 1px solid var(--border-color);
-      border-radius: 10px;
-      padding: 9px 32px 9px 12px;
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      background-image: var(--select-arrow);
-      background-repeat: no-repeat;
-      background-position: right 10px center;
-      background-size: 15px;
-      cursor: pointer;
-    }
-
-    .add-row-bottom .custom-select {
-      flex: 1;
-      min-width: 120px;
-    }
-
     .btn-submit-task {
-      padding: 10px 16px;
+      min-height: 42px;
+      padding: 9px 15px;
       border-radius: 10px;
       background-color: var(--primary);
       color: #ffffff;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       font-weight: 700;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      white-space: nowrap;
+      gap: 5px;
       flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.28);
     }
 
     .btn-submit-task:hover {
       background-color: var(--primary-hover);
     }
 
+    .add-datetime-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .datetime-field {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background-color: var(--bg-control);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 4px 8px 4px 10px;
+      min-height: 40px;
+      min-width: 0;
+    }
+
+    .datetime-field:focus-within {
+      border-color: var(--primary);
+    }
+
+    .datetime-field-icon {
+      color: var(--text-muted);
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .datetime-input {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      border: none;
+      background: transparent;
+      font-size: 16px;
+      font-weight: 500;
+      color: var(--text-primary);
+      padding: 2px 0;
+    }
+
+    .datetime-input:focus {
+      outline: none;
+    }
+
+    .btn-clear-dt {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .btn-clear-dt:hover {
+      background-color: var(--bg-control-hover);
+      color: var(--danger);
+    }
+
     .filters-wrapper {
       display: flex;
       flex-direction: column;
       gap: 8px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border-subtle);
       margin-bottom: 10px;
     }
 
@@ -962,15 +1064,15 @@
       padding: 6px 8px;
       border-radius: 7px;
       font-size: 0.82rem;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--text-secondary);
-      text-align: center;
+      transition: all 0.15s ease;
     }
 
     .segment-btn.active {
       background-color: var(--bg-control);
       color: var(--primary);
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
     }
 
     .secondary-filters-grid {
@@ -979,39 +1081,27 @@
       gap: 8px;
     }
 
-    .secondary-filters-grid .custom-select {
-      width: 100%;
-      font-size: 16px;
-      padding: 6px 30px 6px 10px;
-      height: 38px;
-    }
-
     .search-wrapper {
       position: relative;
-      width: 100%;
+      display: flex;
+      align-items: center;
+      min-width: 0;
     }
 
     .search-wrapper svg {
       position: absolute;
       left: 10px;
-      top: 50%;
-      transform: translateY(-50%);
       color: var(--text-muted);
       pointer-events: none;
     }
 
     .search-input {
       width: 100%;
-      font-size: 16px;
-      padding: 6px 10px 6px 30px;
-      height: 38px;
+      padding: 8px 10px 8px 30px;
       border-radius: 10px;
       border: 1px solid var(--border-color);
       background-color: var(--bg-control);
-    }
-
-    .search-input::placeholder {
-      font-size: 0.84rem;
+      font-size: 16px;
     }
 
     .search-input:focus {
@@ -1020,29 +1110,29 @@
     }
 
     .auto-bottom-label {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       gap: 8px;
       font-size: 0.82rem;
-      line-height: 1.3;
+      font-weight: 600;
       color: var(--text-secondary);
-      margin-bottom: 12px;
       cursor: pointer;
+      margin-bottom: 12px;
       user-select: none;
     }
 
-    .auto-bottom-label input {
+    .auto-bottom-label input[type="checkbox"] {
       width: 16px;
       height: 16px;
       accent-color: var(--primary);
-      flex-shrink: 0;
+      cursor: pointer;
     }
     /* ===================================================================== */
     /* FIN BLOC CSS : AJOUT DE TÂCHE & FILTRES                               */
     /* ===================================================================== */
 
     /* ===================================================================== */
-    /* DÉBUT BLOC CSS : LISTE DES TÂCHES & ÉTIQUETTES                        */
+    /* DÉBUT BLOC CSS : LISTE DES TÂCHES, BADGES & ÉDITION EN LIGNE          */
     /* ===================================================================== */
     .task-list {
       list-style: none;
@@ -1051,92 +1141,85 @@
       gap: 8px;
     }
 
+    .empty-msg {
+      text-align: center;
+      padding: 26px 14px;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 500;
+      border: 1px dashed var(--border-color);
+      border-radius: 12px;
+    }
+
     .task-item {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 10px;
-      padding: 10px 12px;
-      border-radius: 12px;
+      padding: 10px 11px;
       background-color: var(--bg-task);
       border: 1px solid var(--border-subtle);
-      transition: background-color 0.15s ease, border-color 0.15s ease;
-    }
-
-    @keyframes remoteFlash {
-      0% {
-        background-color: var(--primary-soft);
-        border-color: var(--primary);
-      }
-      100% {
-        background-color: var(--bg-task);
-        border-color: var(--border-subtle);
-      }
-    }
-
-    .task-item.remote-updated {
-      animation: remoteFlash 1.4s ease-out;
+      border-radius: 12px;
+      transition: background-color 0.15s ease, border-color 0.2s ease, transform 0.12s ease;
     }
 
     .task-item:hover {
       background-color: var(--bg-task-hover);
-      border-color: var(--border-color);
     }
 
     .task-item.dragging {
       opacity: 0.45;
-      border: 1.5px dashed var(--primary);
     }
 
     .task-item.drag-over {
-      border-top: 2px solid var(--primary);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--primary-soft);
+    }
+
+    .task-item.remote-updated {
+      animation: remoteFlash 1.4s ease;
+    }
+
+    @keyframes remoteFlash {
+      0% { border-color: var(--success); box-shadow: 0 0 0 3px var(--success-soft); }
+      100% { border-color: var(--border-subtle); box-shadow: none; }
     }
 
     .task-checkbox {
       position: relative;
-      width: 22px;
-      height: 22px;
-      flex-shrink: 0;
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      width: 22px;
+      height: 22px;
+      margin-top: 2px;
+      flex-shrink: 0;
       cursor: pointer;
     }
 
     .task-checkbox input {
       position: absolute;
       opacity: 0;
-      width: 100%;
-      height: 100%;
-      cursor: pointer;
-      z-index: 2;
+      width: 0;
+      height: 0;
     }
 
     .checkbox-box {
       width: 22px;
       height: 22px;
-      border-radius: 6px;
-      border: 2px solid var(--text-muted);
+      border-radius: 7px;
+      border: 2px solid var(--border-color);
+      background-color: var(--bg-control);
+      color: transparent;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: #ffffff;
-      transition: all 0.18s ease;
+      transition: all 0.15s ease;
     }
 
     .task-checkbox input:checked + .checkbox-box {
       background-color: var(--success);
       border-color: var(--success);
-    }
-
-    .checkbox-box svg {
-      opacity: 0;
-      transform: scale(0.5);
-      transition: all 0.18s ease;
-    }
-
-    .task-checkbox input:checked + .checkbox-box svg {
-      opacity: 1;
-      transform: scale(1);
+      color: #ffffff;
     }
 
     .task-body {
@@ -1144,38 +1227,25 @@
       min-width: 0;
       display: flex;
       flex-direction: column;
-      align-items: flex-start;
-      gap: 4px;
-    }
-
-    @media (min-width: 560px) {
-      .task-body {
-        flex-direction: row;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 8px;
-      }
+      gap: 5px;
     }
 
     .task-text {
       font-size: 0.95rem;
-      line-height: 1.35;
-      word-break: break-word;
+      font-weight: 500;
       color: var(--text-primary);
+      word-break: break-word;
       cursor: pointer;
     }
 
     .task-item.completed .task-text {
       text-decoration: line-through;
       color: var(--text-muted);
-      opacity: 0.72;
-    }
-
-    .task-item.completed .cat-pill {
-      opacity: 0.6;
     }
 
     .cat-pill {
+      display: inline-flex;
+      align-items: center;
       font-size: 0.7rem;
       font-weight: 700;
       padding: 2px 8px;
@@ -1192,74 +1262,69 @@
     .tag-pink    { background-color: var(--tag-pink-bg);    color: var(--tag-pink-fg); }
     .tag-cyan    { background-color: var(--tag-cyan-bg);    color: var(--tag-cyan-fg); }
 
-    .inline-edit-form {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
+    .task-item.completed .cat-pill {
+      opacity: 0.6;
     }
 
-    .inline-edit-input {
-      width: 100%;
-      font-size: 16px;
-      padding: 6px 8px;
-      border-radius: 8px;
-      border: 1.5px solid var(--primary);
-      background-color: var(--bg-control);
-    }
-
-    .inline-edit-controls {
+    .task-badges-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      flex-wrap: wrap;
+      gap: 5px;
     }
 
-    .inline-edit-controls .custom-select {
-      flex: 1;
-      padding: 5px 28px 5px 8px;
-      font-size: 16px;
-    }
-
-    .btn-inline-save {
-      padding: 6px 10px;
-      border-radius: 7px;
-      background-color: var(--success);
-      color: #ffffff;
-      font-size: 0.8rem;
+    .due-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.7rem;
       font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      white-space: nowrap;
     }
 
-    .btn-inline-cancel {
-      padding: 6px 8px;
-      border-radius: 7px;
-      background-color: var(--bg-control);
-      color: var(--text-secondary);
-      font-size: 0.8rem;
-      font-weight: 600;
+    .due-upcoming {
+      background-color: var(--primary-soft);
+      color: var(--primary);
+    }
+
+    .due-soon {
+      background-color: var(--warning-soft);
+      color: var(--warning);
+    }
+
+    .due-overdue {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    .task-item.completed .due-pill {
+      opacity: 0.55;
+      background-color: var(--tag-slate-bg);
+      color: var(--tag-slate-fg);
     }
 
     .task-controls {
-      flex-shrink: 0;
       display: flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
+      flex-shrink: 0;
     }
 
     .reorder-col {
       display: flex;
       flex-direction: column;
       gap: 2px;
-      width: 24px;
     }
 
     .btn-move {
-      width: 24px;
-      height: 18px;
-      border-radius: 5px;
+      width: 22px;
+      height: 16px;
+      border-radius: 4px;
       background-color: var(--bg-control);
       color: var(--text-secondary);
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
     }
@@ -1270,8 +1335,8 @@
     }
 
     .btn-move:disabled {
-      opacity: 0.25;
-      cursor: not-allowed;
+      opacity: 0.3;
+      cursor: default;
     }
 
     .btn-task-icon {
@@ -1285,7 +1350,7 @@
     }
 
     .btn-task-icon:hover {
-      background-color: var(--bg-control);
+      background-color: var(--bg-control-hover);
       color: var(--text-primary);
     }
 
@@ -1294,14 +1359,67 @@
       color: var(--danger);
     }
 
-    .empty-msg {
-      text-align: center;
-      padding: 28px 12px;
-      color: var(--text-muted);
-      font-size: 0.9rem;
+    .inline-edit-form {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .inline-edit-input {
+      width: 100%;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1.5px solid var(--primary);
+      background-color: var(--bg-control);
+      font-size: 16px;
+    }
+
+    .inline-edit-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .inline-edit-controls .custom-select {
+      flex: 1 1 130px;
+      padding: 5px 28px 5px 8px;
+      font-size: 16px;
+    }
+
+    .inline-edit-dt-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .inline-edit-dt-row .datetime-field {
+      min-height: 36px;
+      padding: 2px 6px 2px 8px;
+    }
+
+    .btn-inline-save {
+      padding: 6px 12px;
+      border-radius: 8px;
+      background-color: var(--primary);
+      color: #ffffff;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .btn-inline-cancel {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background-color: var(--bg-control);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 600;
     }
     /* ===================================================================== */
-    /* FIN BLOC CSS : LISTE DES TÂCHES & ÉTIQUETTES                          */
+    /* FIN BLOC CSS : LISTE DES TÂCHES, BADGES & ÉDITION EN LIGNE            */
     /* ===================================================================== */
 
     /* ===================================================================== */
@@ -1313,6 +1431,12 @@
       border-radius: 16px;
       padding: 14px;
       box-shadow: var(--shadow-card);
+    }
+
+    @media (min-width: 640px) {
+      .footer-card {
+        padding: 18px 20px;
+      }
     }
 
     .footer-section-title {
@@ -1602,6 +1726,36 @@
       color: var(--warning);
       background-color: var(--warning-soft);
     }
+
+    .notif-setting-card {
+      background-color: var(--bg-app);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .notif-setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .notif-time-input {
+      font-size: 16px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-control);
+      color: var(--text-primary);
+    }
     /* ===================================================================== */
     /* FIN BLOC CSS : ACTIONS GROUPÉES, TOASTS & MODALE                      */
     /* ===================================================================== */
@@ -1707,6 +1861,10 @@
       </div>
 
       <div class="header-actions">
+        <button id="notifToggleBtn" class="header-icon-btn notif-btn" type="button" title="Notifications et rappels" aria-label="Notifications et rappels">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+          <span id="notifStatusDot" class="notif-status-dot hidden"></span>
+        </button>
         <button id="forceUpdateBtn" class="header-refresh-btn" type="button" title="Forcer la mise à jour vers la dernière version" aria-label="Forcer la mise à jour vers la dernière version">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
           <span class="header-refresh-label">Actualiser</span>
@@ -1726,6 +1884,17 @@
       <div class="migration-actions">
         <button type="button" id="migrateLocalBtn" class="btn-migrate-now">Importer maintenant</button>
         <button type="button" id="dismissMigrateBtn" class="btn-migrate-dismiss">Ignorer</button>
+      </div>
+    </div>
+
+    <!-- Bandeau d'activation des notifications lorsqu'une échéance est ajoutée -->
+    <div id="notifPermissionBanner" class="migration-banner hidden">
+      <div class="migration-text">
+        Vous avez enregistré une échéance. Activez les notifications pour recevoir un rappel automatique à l’heure prévue.
+      </div>
+      <div class="migration-actions">
+        <button type="button" id="enableNotifBannerBtn" class="btn-migrate-now">Activer les rappels</button>
+        <button type="button" id="dismissNotifBannerBtn" class="btn-migrate-dismiss">Plus tard</button>
       </div>
     </div>
 
@@ -1781,6 +1950,27 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
             Ajouter
           </button>
+        </div>
+        <div class="add-datetime-row">
+          <div class="datetime-field" title="Date d'échéance (facultative)">
+            <span class="datetime-field-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            </span>
+            <input type="date" id="newTaskDate" class="datetime-input" aria-label="Date d'échéance (facultative)">
+            <button type="button" id="clearNewDateBtn" class="btn-clear-dt hidden" title="Effacer la date" aria-label="Effacer la date">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </div>
+
+          <div class="datetime-field" title="Heure de rappel (facultative)">
+            <span class="datetime-field-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            </span>
+            <input type="time" id="newTaskTime" class="datetime-input" aria-label="Heure de rappel (facultative)">
+            <button type="button" id="clearNewTimeBtn" class="btn-clear-dt hidden" title="Effacer l'heure" aria-label="Effacer l'heure">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </div>
         </div>
       </form>
 
@@ -1847,6 +2037,37 @@
       <div class="modal-footer">
         <button type="button" id="modalCancelBtn" class="btn-pill-action">Annuler</button>
         <button type="button" id="modalConfirmBtn" class="btn-modal-confirm">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale dédiée aux paramètres de notifications et rappels -->
+  <div id="notifModal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-dialog">
+      <div class="tags-modal-header">
+        <h3 class="modal-title" style="margin-bottom: 0;">Notifications & Rappels</h3>
+        <button type="button" id="closeNotifModalX" class="btn-task-icon" aria-label="Fermer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <p class="modal-desc" style="margin-bottom: 10px;">Recevez une alerte sur cet appareil lorsqu’une tâche avec une date ou une heure arrive à échéance.</p>
+
+      <div id="notifModalStatusBox" class="auth-feedback success" style="margin-bottom: 12px;"></div>
+
+      <div class="notif-setting-card">
+        <label class="notif-setting-row" style="cursor: pointer;">
+          <span>Activer les rappels sur cet appareil</span>
+          <input type="checkbox" id="notifEnabledCheck" style="width: 18px; height: 18px; accent-color: var(--primary);">
+        </label>
+        <div class="notif-setting-row">
+          <label for="notifDefaultHourInput">Heure si seule la date est saisie</label>
+          <input type="time" id="notifDefaultHourInput" class="notif-time-input" value="09:00">
+        </div>
+      </div>
+
+      <div class="modal-footer" style="justify-content: space-between;">
+        <button type="button" id="testNotifBtn" class="btn-pill-action">Tester une notification</button>
+        <button type="button" id="closeNotifModalBtn" class="btn-modal-confirm">Fermer</button>
       </div>
     </div>
   </div>
@@ -1984,37 +2205,36 @@
     const LEGACY_LOCAL_KEYS = ['checklist_pwa_state_v1', 'checklist_app_state_v1'];
     const LOCAL_OFFLINE_KEY = 'checklist_local_mode_state_v1';
     const LOCAL_TAGS_KEY = 'checklist_local_tags_v1';
+    const NOTIF_PREFS_KEY = 'checklist_notif_prefs_v1';
     const THEME_KEY = 'checklist_pwa_theme_v1';
     // ID valide sans double underscore (Firestore interdit les IDs de type __...__)
     const USER_TAGS_DOC_ID = 'system_user_tags';
 
     const TAG_COLORS = {
-      slate:   { label: 'Gris',      cls: 'tag-slate',   dot: '#64748b' },
-      red:     { label: 'Rouge',     cls: 'tag-red',     dot: '#ef4444' },
-      amber:   { label: 'Orange',    cls: 'tag-amber',   dot: '#f59e0b' },
-      emerald: { label: 'Vert',      cls: 'tag-emerald', dot: '#10b981' },
-      blue:    { label: 'Bleu',      cls: 'tag-blue',    dot: '#3b82f6' },
-      purple:  { label: 'Violet',    cls: 'tag-purple',  dot: '#a855f7' },
-      pink:    { label: 'Rose',      cls: 'tag-pink',    dot: '#ec4899' },
-      cyan:    { label: 'Turquoise', cls: 'tag-cyan',    dot: '#06b6d4' }
+      slate:   { label: 'Gris',   cls: 'tag-slate',   dot: '#64748b' },
+      red:     { label: 'Rouge',  cls: 'tag-red',     dot: '#ef4444' },
+      amber:   { label: 'Ambre',  cls: 'tag-amber',   dot: '#f59e0b' },
+      emerald: { label: 'Vert',   cls: 'tag-emerald', dot: '#10b981' },
+      blue:    { label: 'Bleu',   cls: 'tag-blue',    dot: '#3b82f6' },
+      purple:  { label: 'Violet', cls: 'tag-purple',  dot: '#a855f7' },
+      pink:    { label: 'Rose',   cls: 'tag-pink',    dot: '#ec4899' },
+      cyan:    { label: 'Cyan',   cls: 'tag-cyan',    dot: '#06b6d4' }
     };
 
     const DEFAULT_TAGS = [
       { id: 'general', label: 'Général', color: 'slate',   isDefault: true },
       { id: 'urgent',  label: 'Urgent',  color: 'red',     isDefault: false },
-      { id: 'courses', label: 'Courses', color: 'amber',   isDefault: false },
-      { id: 'maison',  label: 'Maison',  color: 'emerald', isDefault: false },
+      { id: 'courses', label: 'Courses', color: 'emerald', isDefault: false },
+      { id: 'maison',  label: 'Maison',  color: 'amber',   isDefault: false },
       { id: 'travail', label: 'Travail', color: 'blue',    isDefault: false },
       { id: 'perso',   label: 'Perso',   color: 'purple',  isDefault: false }
     ];
 
-    let userTags = DEFAULT_TAGS.map(t => ({ ...t }));
-    let hasUserPickedAddTag = false;
+    let lists = [];
+    let activeListId = null;
     let currentUser = null;
     let isLocalMode = false;
     let authMode = 'login';
-    let lists = [];
-    let activeListId = null;
     let filterStatus = 'all';
     let categoryFilter = 'all';
     let searchQuery = '';
@@ -2022,17 +2242,52 @@
     let draggedTaskId = null;
     let unsubscribeLists = null;
     let unsubscribeTags = null;
+    let userTags = normalizeTagsArray(DEFAULT_TAGS);
+    let hasUserPickedAddTag = false;
     let lastTagsTimestamp = 0;
     let isCreatingDefaultList = false;
     let newTagSelectedColor = 'blue';
     let editingTagId = null;
+    let notifPrefs = { enabled: true, defaultHour: '09:00', bannerDismissed: false };
+    let notifIntervalId = null;
 
     // Suivi des états connus pour animer les modifications reçues depuis un autre terminal
     const knownItemStates = new Map();
     const recentlyUpdatedIds = new Set();
 
     function uid(prefix = 'id') {
-      return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+    // =========================================================================
+    // FIN BLOC JS : CONSTANTES & ÉTAT DE L'APPLICATION
+    // =========================================================================
+
+    // =========================================================================
+    // DÉBUT BLOC JS : THÈME, TOASTS, MODALE & STATUT DE SYNCHRONISATION
+    // =========================================================================
+    function applyTheme(theme) {
+      const normalized = theme === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', normalized);
+      SafeStorage.setItem(THEME_KEY, normalized);
+
+      const metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', normalized === 'dark' ? '#0b1120' : '#4f46e5');
+      }
+
+      const sunIcon = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`;
+      const moonIcon = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
+      const iconHtml = normalized === 'dark' ? sunIcon : moonIcon;
+
+      const appBtn = document.getElementById('themeToggleBtn');
+      const authBtn = document.getElementById('authThemeBtn');
+      if (appBtn) appBtn.innerHTML = iconHtml;
+      if (authBtn) authBtn.innerHTML = iconHtml;
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      applyTheme(current === 'dark' ? 'light' : 'dark');
     }
 
     function showToast(message) {
@@ -2049,72 +2304,20 @@
       }, 2600);
     }
 
-    function setSyncStatus(mode, text) {
+    function setSyncStatus(state, text) {
       const badge = document.getElementById('syncStatusBadge');
       const label = document.getElementById('syncBadgeText');
       if (!badge || !label) return;
-      badge.className = `sync-badge ${mode}`;
+      badge.className = `sync-badge ${state}`;
       label.textContent = text;
     }
 
-    function setTagsFeedback(type, message) {
-      const box = document.getElementById('tagsSyncFeedback');
-      if (!box) return;
-      if (!message) {
-        box.classList.add('hidden');
-        box.textContent = '';
-        return;
-      }
-      box.className = `auth-feedback ${type}`;
-      box.textContent = message;
-      box.classList.remove('hidden');
-    }
-    // =========================================================================
-    // FIN BLOC JS : CONSTANTES & ÉTAT DE L'APPLICATION
-    // =========================================================================
-
-    // =========================================================================
-    // DÉBUT BLOC JS : GESTION DU THÈME CLAIR / SOMBRE
-    // =========================================================================
-    const SUN_ICON = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`;
-    const MOON_ICON = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
-
-    function applyTheme(theme) {
-      const normalized = theme === 'light' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', normalized);
-      SafeStorage.setItem(THEME_KEY, normalized);
-
-      const metaTheme = document.querySelector('meta[name="theme-color"]');
-      if (metaTheme) {
-        metaTheme.setAttribute('content', normalized === 'dark' ? '#0b1120' : '#4f46e5');
-      }
-
-      const iconHtml = normalized === 'dark' ? SUN_ICON : MOON_ICON;
-      const appBtn = document.getElementById('themeToggleBtn');
-      const authBtn = document.getElementById('authThemeBtn');
-      if (appBtn) appBtn.innerHTML = iconHtml;
-      if (authBtn) authBtn.innerHTML = iconHtml;
-    }
-
-    function toggleTheme() {
-      const current = document.documentElement.getAttribute('data-theme') || 'dark';
-      applyTheme(current === 'dark' ? 'light' : 'dark');
-    }
-    // =========================================================================
-    // FIN BLOC JS : GESTION DU THÈME CLAIR / SOMBRE
-    // =========================================================================
-
-    // =========================================================================
-    // DÉBUT BLOC JS : MODALE PERSONNALISÉE (CONFIRMATION / SAISIE / ÉDITION)
-    // =========================================================================
     function openModal({
       title = '',
       desc = '',
       showInput = false,
       defaultValue = '',
       placeholder = '',
-      showCategory = false,
-      defaultCategory = '',
       confirmText = 'Confirmer',
       isDanger = false
     }) {
@@ -2123,16 +2326,14 @@
         const titleEl = document.getElementById('modalTitle');
         const descEl = document.getElementById('modalDesc');
         const inputEl = document.getElementById('modalInput');
-        const catEl = document.getElementById('modalCategorySelect');
+        const catSelectEl = document.getElementById('modalCategorySelect');
         const cancelBtn = document.getElementById('modalCancelBtn');
         const confirmBtn = document.getElementById('modalConfirmBtn');
 
         titleEl.textContent = title;
         descEl.textContent = desc;
         descEl.style.display = desc ? 'block' : 'none';
-
-        confirmBtn.textContent = confirmText;
-        confirmBtn.className = isDanger ? 'btn-modal-confirm danger' : 'btn-modal-confirm';
+        catSelectEl.style.display = 'none';
 
         if (showInput) {
           inputEl.style.display = 'block';
@@ -2143,21 +2344,15 @@
           inputEl.value = '';
         }
 
-        if (showCategory) {
-          catEl.style.display = 'block';
-          const fallbackId = getDefaultTagId();
-          catEl.value = userTags.some(t => t.id === defaultCategory) ? defaultCategory : fallbackId;
-        } else {
-          catEl.style.display = 'none';
-        }
-
+        confirmBtn.textContent = confirmText;
+        confirmBtn.className = `btn-modal-confirm${isDanger ? ' danger' : ''}`;
         overlay.classList.add('open');
 
         if (showInput) {
           setTimeout(() => {
             inputEl.focus();
             inputEl.select();
-          }, 40);
+          }, 30);
         }
 
         const cleanup = (result) => {
@@ -2165,24 +2360,16 @@
           cancelBtn.removeEventListener('click', onCancel);
           confirmBtn.removeEventListener('click', onConfirm);
           overlay.removeEventListener('click', onBackdrop);
-          inputEl.removeEventListener('keydown', onKey);
+          inputEl.removeEventListener('keydown', onKeyDown);
           resolve(result);
         };
 
-        const onCancel = () => cleanup(null);
-        const onConfirm = () => {
-          if (showInput && showCategory) {
-            cleanup({ text: inputEl.value, category: catEl.value });
-          } else if (showInput) {
-            cleanup(inputEl.value);
-          } else {
-            cleanup(true);
-          }
-        };
+        const onCancel = () => cleanup(false);
+        const onConfirm = () => cleanup(showInput ? inputEl.value : true);
         const onBackdrop = (e) => {
-          if (e.target === overlay) cleanup(null);
+          if (e.target === overlay) cleanup(false);
         };
-        const onKey = (e) => {
+        const onKeyDown = (e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
             onConfirm();
@@ -2195,102 +2382,138 @@
         cancelBtn.addEventListener('click', onCancel);
         confirmBtn.addEventListener('click', onConfirm);
         overlay.addEventListener('click', onBackdrop);
-        inputEl.addEventListener('keydown', onKey);
+        if (showInput) inputEl.addEventListener('keydown', onKeyDown);
       });
     }
     // =========================================================================
-    // FIN BLOC JS : MODALE PERSONNALISÉE
+    // FIN BLOC JS : THÈME, TOASTS, MODALE & STATUT DE SYNCHRONISATION
     // =========================================================================
 
     // =========================================================================
     // DÉBUT BLOC JS : GESTION DES TYPES / ÉTIQUETTES & TYPE PAR DÉFAUT
     // =========================================================================
+    function getUserTagsDoc(userId) {
+      return doc(db, 'users', userId, 'lists', USER_TAGS_DOC_ID);
+    }
+
     function normalizeTagsArray(rawTags) {
       if (!Array.isArray(rawTags) || rawTags.length === 0) {
         return DEFAULT_TAGS.map(t => ({ ...t }));
       }
-      const cleaned = [];
-      const seen = new Set();
-      rawTags.forEach((item, idx) => {
-        if (!item || typeof item !== 'object') return;
-        const id = String(item.id || `tag-${idx}`).trim();
-        const label = String(item.label || '').trim();
-        if (!id || !label || seen.has(id)) return;
-        seen.add(id);
-        const color = TAG_COLORS[item.color] ? item.color : 'slate';
-        cleaned.push({ id, label, color, isDefault: Boolean(item.isDefault) });
-      });
+      const cleaned = rawTags
+        .filter(t => t && typeof t === 'object' && String(t.label || '').trim())
+        .map((t, idx) => ({
+          id: String(t.id || `tag_${idx}`),
+          label: String(t.label).trim(),
+          color: TAG_COLORS[t.color] ? t.color : 'slate',
+          isDefault: Boolean(t.isDefault)
+        }));
+
       if (cleaned.length === 0) {
         return DEFAULT_TAGS.map(t => ({ ...t }));
       }
-      let foundDefault = false;
-      cleaned.forEach(t => {
-        if (t.isDefault && !foundDefault) {
-          foundDefault = true;
-        } else {
-          t.isDefault = false;
-        }
-      });
-      if (!foundDefault) {
+      if (!cleaned.some(t => t.isDefault)) {
         cleaned[0].isDefault = true;
       }
       return cleaned;
     }
 
     function getDefaultTagId() {
-      const def = userTags.find(t => t.isDefault);
-      if (def) return def.id;
-      return userTags[0] ? userTags[0].id : 'general';
+      const def = userTags.find(t => t.isDefault) || userTags[0];
+      return def ? def.id : 'general';
     }
 
     function getTagById(tagId) {
-      const found = userTags.find(t => t.id === tagId);
-      if (found) return found;
-      const def = userTags.find(t => t.isDefault);
-      if (def) return def;
-      return userTags[0] || { id: 'general', label: 'Général', color: 'slate', isDefault: true };
-    }
-
-    function getLocalTagsStorageKey() {
-      return currentUser ? `${LOCAL_TAGS_KEY}_${currentUser.uid}` : LOCAL_TAGS_KEY;
+      return userTags.find(t => t.id === tagId)
+        || userTags.find(t => t.isDefault)
+        || userTags[0]
+        || { id: 'general', label: 'Général', color: 'slate', isDefault: true };
     }
 
     function loadLocalTags() {
-      const raw = SafeStorage.getItem(getLocalTagsStorageKey());
+      const raw = SafeStorage.getItem(LOCAL_TAGS_KEY);
       if (!raw) {
-        userTags = DEFAULT_TAGS.map(t => ({ ...t }));
+        userTags = normalizeTagsArray(DEFAULT_TAGS);
         return;
       }
       try {
         userTags = normalizeTagsArray(JSON.parse(raw));
       } catch (e) {
-        userTags = DEFAULT_TAGS.map(t => ({ ...t }));
+        userTags = normalizeTagsArray(DEFAULT_TAGS);
       }
     }
 
     function saveLocalTags() {
-      SafeStorage.setItem(getLocalTagsStorageKey(), JSON.stringify(userTags));
+      SafeStorage.setItem(LOCAL_TAGS_KEY, JSON.stringify(userTags));
     }
 
-    function getUserTagsDoc(uidStr) {
-      return doc(db, 'users', uidStr, 'lists', USER_TAGS_DOC_ID);
+    function populateTagSelects(forceDefaultSelection = false) {
+      const addSelect = document.getElementById('newTaskCategory');
+      const filterSelect = document.getElementById('categoryFilterSelect');
+      if (!addSelect || !filterSelect) return;
+
+      const prevAddVal = addSelect.value;
+      const prevFilterVal = filterSelect.value || categoryFilter;
+
+      addSelect.innerHTML = '';
+      userTags.forEach(tag => {
+        const opt = document.createElement('option');
+        opt.value = tag.id;
+        opt.textContent = tag.isDefault ? `${tag.label} ★` : tag.label;
+        addSelect.appendChild(opt);
+      });
+
+      if (!forceDefaultSelection && prevAddVal && userTags.some(t => t.id === prevAddVal)) {
+        addSelect.value = prevAddVal;
+      } else {
+        addSelect.value = getDefaultTagId();
+      }
+
+      filterSelect.innerHTML = '';
+      const allOpt = document.createElement('option');
+      allOpt.value = 'all';
+      allOpt.textContent = 'Tous les types';
+      filterSelect.appendChild(allOpt);
+
+      userTags.forEach(tag => {
+        const opt = document.createElement('option');
+        opt.value = tag.id;
+        opt.textContent = tag.label;
+        filterSelect.appendChild(opt);
+      });
+
+      if (prevFilterVal === 'all' || userTags.some(t => t.id === prevFilterVal)) {
+        filterSelect.value = prevFilterVal;
+        categoryFilter = prevFilterVal;
+      } else {
+        filterSelect.value = 'all';
+        categoryFilter = 'all';
+      }
+    }
+
+    function setTagsFeedback(type, msg) {
+      const el = document.getElementById('tagsSyncFeedback');
+      if (!el) return;
+      if (!msg) {
+        el.classList.add('hidden');
+        return;
+      }
+      el.className = `auth-feedback ${type}`;
+      el.textContent = msg;
+      el.classList.remove('hidden');
     }
 
     async function persistUserTags() {
-      userTags = normalizeTagsArray(userTags);
-      const now = Date.now();
-      lastTagsTimestamp = now;
+      lastTagsTimestamp = Date.now();
       saveLocalTags();
 
       if (!currentUser || isLocalMode) {
-        setTagsFeedback('success', '✓ Types enregistrés localement sur cet appareil.');
-        return true;
+        setTagsFeedback('success', '✓ Types enregistrés localement.');
+        return;
       }
 
       setSyncStatus('syncing', 'Synchro...');
-      setTagsFeedback('success', 'Enregistrement en cours vers le cloud...');
-
-      const plainTags = userTags.map(t => ({
+      const serializedTags = userTags.map(t => ({
         id: t.id,
         label: t.label,
         color: t.color,
@@ -2298,53 +2521,38 @@
       }));
 
       try {
-        const batch = writeBatch(db);
-        batch.set(
-          getUserTagsDoc(currentUser.uid),
-          {
-            isSystemTagsDoc: true,
-            tags: plainTags,
-            tagsUpdatedAt: now,
-            updatedAt: serverTimestamp()
-          },
-          { merge: true }
-        );
-
-        lists.forEach((l) => {
-          if (l && l.id && l.id !== USER_TAGS_DOC_ID) {
-            batch.set(
-              doc(db, 'users', currentUser.uid, 'lists', l.id),
-              {
-                userTags: plainTags,
-                tagsUpdatedAt: now
-              },
-              { merge: true }
-            );
-          }
+        await setDoc(getUserTagsDoc(currentUser.uid), {
+          isSystemTagsDoc: true,
+          tags: serializedTags,
+          tagsUpdatedAt: lastTagsTimestamp,
+          updatedAt: serverTimestamp()
         });
 
-        await batch.commit();
-        setSyncStatus('live', 'En direct');
+        if (lists.length > 0) {
+          const batch = writeBatch(db);
+          lists.forEach(l => {
+            batch.update(doc(db, 'users', currentUser.uid, 'lists', l.id), {
+              userTags: serializedTags,
+              tagsUpdatedAt: lastTagsTimestamp
+            });
+          });
+          await batch.commit();
+        }
         setTagsFeedback('success', '✓ Types enregistrés et synchronisés avec le cloud.');
-        return true;
       } catch (err) {
-        console.error('Erreur sauvegarde types Firestore :', err);
-        setSyncStatus('offline', 'Erreur sync');
-        setTagsFeedback('error', `Erreur cloud (${err.code || err.message}) : vérifiez votre connexion.`);
-        return false;
+        console.error('Erreur sauvegarde types :', err);
+        setTagsFeedback('error', `Erreur cloud (${err.code || 'sync'}) : vérifiez votre connexion.`);
       }
     }
 
     async function reassignDeletedTagInLists(deletedTagId, fallbackTagId) {
-      lists.forEach(list => {
-        if (list.itemsMap && typeof list.itemsMap === 'object') {
-          Object.values(list.itemsMap).forEach(item => {
-            if (item && (item.tag === deletedTagId || item.category === deletedTagId)) {
-              item.tag = fallbackTagId;
-              delete item.category;
-            }
-          });
-        }
+      lists.forEach(l => {
+        if (!l.itemsMap) return;
+        Object.values(l.itemsMap).forEach(item => {
+          if (item && item.tag === deletedTagId) {
+            item.tag = fallbackTagId;
+          }
+        });
       });
 
       if (!currentUser || isLocalMode) {
@@ -2355,85 +2563,350 @@
       try {
         const batch = writeBatch(db);
         let hasWrites = false;
-        lists.forEach(list => {
-          if (!list.id || list.id === USER_TAGS_DOC_ID || !list.itemsMap) return;
+        lists.forEach(l => {
+          if (!l.itemsMap) return;
           const updates = {};
-          Object.entries(list.itemsMap).forEach(([itemId, item]) => {
+          Object.values(l.itemsMap).forEach(item => {
             if (item && item.tag === fallbackTagId) {
-              updates[`itemsMap.${itemId}.tag`] = fallbackTagId;
+              updates[`itemsMap.${item.id}.tag`] = fallbackTagId;
             }
           });
           if (Object.keys(updates).length > 0) {
-            updates.updatedAt = serverTimestamp();
-            batch.update(doc(db, 'users', currentUser.uid, 'lists', list.id), updates);
+            batch.update(doc(db, 'users', currentUser.uid, 'lists', l.id), updates);
             hasWrites = true;
           }
         });
         if (hasWrites) await batch.commit();
       } catch (err) {
-        console.warn('Réaffectation partielle des tâches après suppression de type :', err);
+        console.warn('Réaffectation type supprimé :', err);
       }
     }
 
-    function populateTagSelects(forceDefaultOnAdd = false) {
-      const addSelect = document.getElementById('newTaskCategory');
-      const filterSelect = document.getElementById('categoryFilterSelect');
-      const modalSelect = document.getElementById('modalCategorySelect');
+    async function toggleAutoSortInStore(listId, enabled) {
+      const target = lists.find(l => l.id === listId);
+      if (!target) return;
+      target.autoSort = Boolean(enabled);
+      render();
 
-      const prevAddVal = addSelect ? addSelect.value : '';
-      const prevFilterVal = filterSelect ? filterSelect.value : 'all';
-      const prevModalVal = modalSelect ? modalSelect.value : '';
-      const defaultId = getDefaultTagId();
-
-      if (addSelect) {
-        addSelect.innerHTML = '';
-        userTags.forEach(tag => {
-          const opt = document.createElement('option');
-          opt.value = tag.id;
-          opt.textContent = tag.isDefault ? `${tag.label} ★` : tag.label;
-          addSelect.appendChild(opt);
-        });
-        if (!forceDefaultOnAdd && userTags.some(t => t.id === prevAddVal)) {
-          addSelect.value = prevAddVal;
-        } else {
-          addSelect.value = defaultId;
-        }
+      if (!currentUser || isLocalMode) {
+        saveLocalState();
+        return;
       }
 
-      if (filterSelect) {
-        filterSelect.innerHTML = '<option value="all">Tous les types</option>';
-        userTags.forEach(tag => {
-          const opt = document.createElement('option');
-          opt.value = tag.id;
-          opt.textContent = tag.label;
-          filterSelect.appendChild(opt);
+      setSyncStatus('syncing', 'Synchro...');
+      try {
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', listId), {
+          autoSort: target.autoSort,
+          updatedAt: serverTimestamp()
         });
-        if (prevFilterVal === 'all' || userTags.some(t => t.id === prevFilterVal)) {
-          filterSelect.value = prevFilterVal;
-          categoryFilter = prevFilterVal;
-        } else {
-          filterSelect.value = 'all';
-          categoryFilter = 'all';
-        }
-      }
-
-      if (modalSelect) {
-        modalSelect.innerHTML = '';
-        userTags.forEach(tag => {
-          const opt = document.createElement('option');
-          opt.value = tag.id;
-          opt.textContent = tag.label;
-          modalSelect.appendChild(opt);
-        });
-        if (userTags.some(t => t.id === prevModalVal)) {
-          modalSelect.value = prevModalVal;
-        } else {
-          modalSelect.value = defaultId;
-        }
+      } catch (err) {
+        console.error('Erreur tri auto :', err);
       }
     }
     // =========================================================================
     // FIN BLOC JS : GESTION DES TYPES / ÉTIQUETTES & TYPE PAR DÉFAUT
+    // =========================================================================
+
+    // =========================================================================
+    // DÉBUT BLOC JS : GESTION DES ÉCHÉANCES (DATE/HEURE) & NOTIFICATIONS PWA
+    // =========================================================================
+    function getTodayDateString() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function normalizeDeadline(rawDate, rawTime) {
+      let dueDate = String(rawDate || '').trim();
+      const dueTime = String(rawTime || '').trim();
+      // Si seule une heure est saisie sans date, on associe la date du jour
+      if (!dueDate && dueTime) {
+        dueDate = getTodayDateString();
+      }
+      return { dueDate, dueTime };
+    }
+
+    function getDeadlineTimestampMs(dueDate, dueTime) {
+      if (!dueDate && !dueTime) return null;
+      const effectiveDate = dueDate || getTodayDateString();
+      const effectiveTime = dueTime || notifPrefs.defaultHour || '09:00';
+      const parsed = new Date(`${effectiveDate}T${effectiveTime}:00`);
+      const ms = parsed.getTime();
+      return Number.isNaN(ms) ? null : ms;
+    }
+
+    function formatDeadlineDisplay(dueDate, dueTime) {
+      if (!dueDate && !dueTime) return null;
+      const effectiveDate = dueDate || getTodayDateString();
+      const [yStr, mStr, dStr] = effectiveDate.split('-');
+      const targetDay = new Date(Number(yStr), Number(mStr) - 1, Number(dStr));
+      const now = new Date();
+      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffDays = Math.round((targetDay.getTime() - todayStart.getTime()) / 86400000);
+
+      let dateLabel = '';
+      if (diffDays === 0) {
+        dateLabel = "Aujourd'hui";
+      } else if (diffDays === 1) {
+        dateLabel = 'Demain';
+      } else if (diffDays === -1) {
+        dateLabel = 'Hier';
+      } else {
+        const opts = { day: 'numeric', month: 'short' };
+        if (targetDay.getFullYear() !== now.getFullYear()) {
+          opts.year = 'numeric';
+        }
+        dateLabel = targetDay.toLocaleDateString('fr-FR', opts);
+      }
+
+      const fullLabel = dueTime ? `${dateLabel} · ${dueTime}` : dateLabel;
+      const targetMs = getDeadlineTimestampMs(effectiveDate, dueTime);
+      let statusCls = 'due-upcoming';
+      if (targetMs !== null) {
+        const diffMs = targetMs - now.getTime();
+        if (diffMs < 0) {
+          statusCls = 'due-overdue';
+        } else if (diffDays === 0 || diffMs <= 7200000) {
+          statusCls = 'due-soon';
+        }
+      }
+
+      return { label: fullLabel, statusCls };
+    }
+
+    function loadNotifPrefs() {
+      const raw = SafeStorage.getItem(NOTIF_PREFS_KEY);
+      if (!raw) return;
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          notifPrefs = {
+            enabled: parsed.enabled !== false,
+            defaultHour: parsed.defaultHour || '09:00',
+            bannerDismissed: Boolean(parsed.bannerDismissed)
+          };
+        }
+      } catch (e) {}
+    }
+
+    function saveNotifPrefs() {
+      SafeStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(notifPrefs));
+    }
+
+    function isBrowserNotifSupported() {
+      return typeof window !== 'undefined' && 'Notification' in window;
+    }
+
+    function updateNotifHeaderButton() {
+      const btn = document.getElementById('notifToggleBtn');
+      const dot = document.getElementById('notifStatusDot');
+      if (!btn || !dot) return;
+
+      btn.classList.remove('notif-active', 'notif-blocked');
+      dot.classList.add('hidden');
+
+      if (!isBrowserNotifSupported()) {
+        btn.title = 'Notifications non prises en charge sur ce navigateur';
+        return;
+      }
+
+      if (Notification.permission === 'denied') {
+        btn.classList.add('notif-blocked');
+        btn.title = 'Notifications bloquées par le navigateur';
+      } else if (Notification.permission === 'granted' && notifPrefs.enabled) {
+        btn.classList.add('notif-active');
+        dot.classList.remove('hidden');
+        btn.title = 'Notifications actives';
+      } else {
+        btn.title = 'Activer les notifications de rappel';
+      }
+    }
+
+    function playGentleChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(660, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.16);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.46);
+      } catch (e) {}
+    }
+
+    async function dispatchSystemNotification(title, body, tagKey) {
+      playGentleChime();
+      showToast(`⏰ ${title} — ${body}`);
+
+      if (!isBrowserNotifSupported() || Notification.permission !== 'granted' || !notifPrefs.enabled) {
+        return;
+      }
+
+      const options = {
+        body,
+        icon: './icon-192.png',
+        badge: './icon-192.png',
+        tag: tagKey || `checklist-notif-${Date.now()}`,
+        renotify: true,
+        vibrate: [200, 100, 200]
+      };
+
+      try {
+        if ('serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg && typeof reg.showNotification === 'function') {
+            await reg.showNotification(title, options);
+            return;
+          }
+        }
+        new Notification(title, options);
+      } catch (err) {
+        console.warn('Affichage notification système ignoré :', err);
+      }
+    }
+
+    async function requestNotificationPermissionFromUser() {
+      if (!isBrowserNotifSupported()) {
+        showToast('Les notifications ne sont pas disponibles dans cet aperçu.');
+        return false;
+      }
+      if (Notification.permission === 'denied') {
+        showToast('Notifications bloquées dans les réglages du navigateur.');
+        updateNotifHeaderButton();
+        return false;
+      }
+      if (Notification.permission === 'granted') {
+        notifPrefs.enabled = true;
+        saveNotifPrefs();
+        updateNotifHeaderButton();
+        return true;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+          notifPrefs.enabled = true;
+          saveNotifPrefs();
+          updateNotifHeaderButton();
+          document.getElementById('notifPermissionBanner')?.classList.add('hidden');
+          showToast('Notifications activées avec succès !');
+          return true;
+        }
+      } catch (err) {
+        console.warn('Demande de permission notification :', err);
+      }
+      updateNotifHeaderButton();
+      return false;
+    }
+
+    function maybePromptNotifBanner(hasDeadline) {
+      if (!hasDeadline || !isBrowserNotifSupported()) return;
+      if (Notification.permission === 'default' && !notifPrefs.bannerDismissed) {
+        document.getElementById('notifPermissionBanner')?.classList.remove('hidden');
+      }
+    }
+
+    async function markTaskAsNotified(listId, taskId) {
+      const list = lists.find(l => l.id === listId);
+      if (!list || !list.itemsMap || !list.itemsMap[taskId]) return;
+      list.itemsMap[taskId].notified = true;
+
+      if (!currentUser || isLocalMode) {
+        saveLocalState();
+        return;
+      }
+
+      try {
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', listId), {
+          [`itemsMap.${taskId}.notified`]: true
+        });
+      } catch (err) {
+        console.warn('Marquage notified Firestore :', err);
+      }
+    }
+
+    async function checkDueTaskNotifications() {
+      const nowMs = Date.now();
+      let hasVisualStatusChange = false;
+
+      for (const list of lists) {
+        if (!list || !list.itemsMap) continue;
+        const items = Object.values(list.itemsMap);
+        for (const item of items) {
+          if (!item || item.done) continue;
+          if (!item.dueDate && !item.dueTime) continue;
+
+          const targetMs = getDeadlineTimestampMs(item.dueDate, item.dueTime);
+          if (targetMs === null) continue;
+
+          if (nowMs >= targetMs && !item.notified) {
+            hasVisualStatusChange = true;
+            await markTaskAsNotified(list.id, item.id);
+            const timeSuffix = item.dueTime ? ` (${item.dueTime})` : '';
+            await dispatchSystemNotification(
+              `Rappel · ${list.title}`,
+              `${item.text}${timeSuffix}`,
+              `task-${item.id}`
+            );
+          }
+        }
+      }
+
+      if (hasVisualStatusChange) {
+        render();
+      }
+    }
+
+    function openNotifModal() {
+      const statusBox = document.getElementById('notifModalStatusBox');
+      const enabledCheck = document.getElementById('notifEnabledCheck');
+      const defaultHourInput = document.getElementById('notifDefaultHourInput');
+
+      enabledCheck.checked = notifPrefs.enabled;
+      defaultHourInput.value = notifPrefs.defaultHour || '09:00';
+
+      if (!isBrowserNotifSupported()) {
+        statusBox.className = 'auth-feedback error';
+        statusBox.textContent = 'Votre navigateur ne prend pas en charge les notifications système.';
+      } else if (Notification.permission === 'denied') {
+        statusBox.className = 'auth-feedback error';
+        statusBox.textContent = 'Les notifications sont bloquées pour ce site. Autorisez-les dans les paramètres de votre navigateur ou téléphone.';
+      } else if (Notification.permission === 'granted' && notifPrefs.enabled) {
+        statusBox.className = 'auth-feedback success';
+        statusBox.textContent = '✓ Notifications autorisées et actives sur cet appareil.';
+      } else {
+        statusBox.className = 'auth-feedback error';
+        statusBox.textContent = 'Notifications en attente d’autorisation. Activez la case ci-dessous pour les autoriser.';
+      }
+
+      document.getElementById('notifModal').classList.add('open');
+    }
+
+    function closeNotifModal() {
+      document.getElementById('notifModal').classList.remove('open');
+    }
+
+    function startNotificationScheduler() {
+      if (notifIntervalId) clearInterval(notifIntervalId);
+      notifIntervalId = setInterval(() => {
+        checkDueTaskNotifications();
+      }, 15000);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          checkDueTaskNotifications();
+        }
+      });
+    }
+    // =========================================================================
+    // FIN BLOC JS : GESTION DES ÉCHÉANCES (DATE/HEURE) & NOTIFICATIONS PWA
     // =========================================================================
 
     // =========================================================================
@@ -2450,6 +2923,9 @@
           text: String(item.text || ''),
           done: Boolean(item.done),
           tag: item.tag || item.category || getDefaultTagId(),
+          dueDate: String(item.dueDate || ''),
+          dueTime: String(item.dueTime || ''),
+          notified: Boolean(item.notified),
           order: typeof item.order === 'number' ? item.order : index
         };
       });
@@ -2469,6 +2945,9 @@
           text: String(item.text || ''),
           done: Boolean(item.done),
           tag: item.tag || item.category || getDefaultTagId(),
+          dueDate: String(item.dueDate || ''),
+          dueTime: String(item.dueTime || ''),
+          notified: Boolean(item.notified),
           order: typeof item.order === 'number' ? item.order : idx
         }));
       }
@@ -2599,8 +3078,6 @@
       );
 
       // 2. Écoute temps réel de TOUTES les listes de l'utilisateur
-      // IMPORTANT : pas de orderBy() côté Firestore afin de ne jamais masquer
-      // les anciennes listes créées sans le champ createdAtMs.
       const listsCol = collection(db, 'users', user.uid, 'lists');
 
       unsubscribeLists = onSnapshot(
@@ -2643,7 +3120,7 @@
             if (!isFromCache && !hasPending) {
               Object.values(itemsMap).forEach((item) => {
                 if (!item || !item.id) return;
-                const sig = `${item.text}|${item.done}|${item.tag}|${item.order}`;
+                const sig = `${item.text}|${item.done}|${item.tag}|${item.dueDate || ''}|${item.dueTime || ''}|${item.order}`;
                 const prevSig = knownItemStates.get(item.id);
                 if (prevSig !== undefined && prevSig !== sig) {
                   recentlyUpdatedIds.add(item.id);
@@ -2656,7 +3133,7 @@
             } else {
               Object.values(itemsMap).forEach((item) => {
                 if (item && item.id) {
-                  knownItemStates.set(item.id, `${item.text}|${item.done}|${item.tag}|${item.order}`);
+                  knownItemStates.set(item.id, `${item.text}|${item.done}|${item.tag}|${item.dueDate || ''}|${item.dueTime || ''}|${item.order}`);
                 }
               });
             }
@@ -2710,11 +3187,11 @@
 
           lists = nextLists;
           if (!lists.some(l => l.id === activeListId) && lists.length > 0) {
-            // Prioriser la première liste contenant déjà des tâches si disponible
             const nonEmpty = lists.find(l => Object.keys(l.itemsMap || {}).length > 0);
             activeListId = nonEmpty ? nonEmpty.id : lists[0].id;
           }
           render();
+          checkDueTaskNotifications();
         },
         (err) => {
           console.error('Erreur synchronisation Firestore :', err);
@@ -2811,6 +3288,9 @@
           text: it.text,
           done: false,
           tag: it.tag,
+          dueDate: it.dueDate || '',
+          dueTime: it.dueTime || '',
+          notified: false,
           order: idx
         };
       });
@@ -2851,29 +3331,7 @@
       }
     }
 
-    async function toggleAutoSortInStore(listId, autoSort) {
-      const list = lists.find(l => l.id === listId);
-      if (!list) return;
-      list.autoSort = Boolean(autoSort);
-      render();
-
-      if (!currentUser || isLocalMode) {
-        saveLocalState();
-        return;
-      }
-
-      setSyncStatus('syncing', 'Synchro...');
-      try {
-        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', listId), {
-          autoSort: list.autoSort,
-          updatedAt: serverTimestamp()
-        });
-      } catch (err) {
-        console.error('Erreur mise à jour tri auto :', err);
-      }
-    }
-
-    async function addTaskToStore(text, tagId) {
+    async function addTaskToStore(text, tagId, rawDueDate = '', rawDueTime = '') {
       const clean = String(text || '').trim();
       if (!clean) return;
       const list = getActiveList();
@@ -2883,19 +3341,28 @@
       const maxOrder = currentItems.reduce((m, it) => Math.max(m, it.order ?? 0), -1);
       const taskId = uid('task');
       const validTagId = userTags.some(t => t.id === tagId) ? tagId : getDefaultTagId();
+      const { dueDate, dueTime } = normalizeDeadline(rawDueDate, rawDueTime);
 
       const newTask = {
         id: taskId,
         text: clean,
         done: false,
         tag: validTagId,
+        dueDate,
+        dueTime,
+        notified: false,
         order: maxOrder + 1
       };
 
       if (!list.itemsMap) list.itemsMap = {};
       list.itemsMap[taskId] = newTask;
-      knownItemStates.set(taskId, `${newTask.text}|${newTask.done}|${newTask.tag}|${newTask.order}`);
+      knownItemStates.set(taskId, `${newTask.text}|${newTask.done}|${newTask.tag}|${dueDate}|${dueTime}|${newTask.order}`);
       render();
+
+      if (dueDate || dueTime) {
+        maybePromptNotifBanner(true);
+        checkDueTaskNotifications();
+      }
 
       if (!currentUser || isLocalMode) {
         saveLocalState();
@@ -2920,7 +3387,7 @@
 
       const item = list.itemsMap[taskId];
       item.done = Boolean(done);
-      knownItemStates.set(taskId, `${item.text}|${item.done}|${item.tag}|${item.order}`);
+      knownItemStates.set(taskId, `${item.text}|${item.done}|${item.tag}|${item.dueDate || ''}|${item.dueTime || ''}|${item.order}`);
       render();
 
       if (!currentUser || isLocalMode) {
@@ -2939,20 +3406,34 @@
       }
     }
 
-    async function updateTaskInStore(taskId, newText, newTagId) {
+    async function updateTaskInStore(taskId, newText, newTagId, rawDueDate = '', rawDueTime = '') {
       const clean = String(newText || '').trim();
       if (!clean) return;
       const list = getActiveList();
       if (!list || !list.itemsMap || !list.itemsMap[taskId]) return;
 
       const item = list.itemsMap[taskId];
+      const { dueDate, dueTime } = normalizeDeadline(rawDueDate, rawDueTime);
+      const deadlineChanged = (item.dueDate || '') !== dueDate || (item.dueTime || '') !== dueTime;
+
       item.text = clean;
       if (userTags.some(t => t.id === newTagId)) {
         item.tag = newTagId;
       }
-      knownItemStates.set(taskId, `${item.text}|${item.done}|${item.tag}|${item.order}`);
+      item.dueDate = dueDate;
+      item.dueTime = dueTime;
+      if (deadlineChanged) {
+        item.notified = false;
+      }
+
+      knownItemStates.set(taskId, `${item.text}|${item.done}|${item.tag}|${dueDate}|${dueTime}|${item.order}`);
       editingTaskId = null;
       render();
+
+      if (dueDate || dueTime) {
+        maybePromptNotifBanner(true);
+        checkDueTaskNotifications();
+      }
 
       if (!currentUser || isLocalMode) {
         saveLocalState();
@@ -2964,6 +3445,9 @@
         await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), {
           [`itemsMap.${taskId}.text`]: item.text,
           [`itemsMap.${taskId}.tag`]: item.tag,
+          [`itemsMap.${taskId}.dueDate`]: item.dueDate,
+          [`itemsMap.${taskId}.dueTime`]: item.dueTime,
+          [`itemsMap.${taskId}.notified`]: Boolean(item.notified),
           updatedAt: serverTimestamp()
         });
       } catch (err) {
@@ -3006,7 +3490,7 @@
       orderedItems.forEach((it, idx) => {
         if (list.itemsMap[it.id]) {
           list.itemsMap[it.id].order = idx;
-          knownItemStates.set(it.id, `${it.text}|${it.done}|${it.tag}|${idx}`);
+          knownItemStates.set(it.id, `${it.text}|${it.done}|${it.tag}|${it.dueDate || ''}|${it.dueTime || ''}|${idx}`);
           updates[`itemsMap.${it.id}.order`] = idx;
         }
       });
@@ -3276,6 +3760,58 @@
           });
           editSelect.value = userTags.some(t => t.id === item.tag) ? item.tag : getDefaultTagId();
 
+          const dtRow = document.createElement('div');
+          dtRow.className = 'inline-edit-dt-row';
+
+          const dateWrap = document.createElement('div');
+          dateWrap.className = 'datetime-field';
+          const editDateInput = document.createElement('input');
+          editDateInput.type = 'date';
+          editDateInput.className = 'datetime-input';
+          editDateInput.value = item.dueDate || '';
+          editDateInput.setAttribute('aria-label', "Date d'échéance");
+
+          const clearEditDateBtn = document.createElement('button');
+          clearEditDateBtn.type = 'button';
+          clearEditDateBtn.className = `btn-clear-dt${editDateInput.value ? '' : ' hidden'}`;
+          clearEditDateBtn.title = 'Effacer la date';
+          clearEditDateBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+          editDateInput.addEventListener('change', () => {
+            clearEditDateBtn.classList.toggle('hidden', !editDateInput.value);
+          });
+          clearEditDateBtn.addEventListener('click', () => {
+            editDateInput.value = '';
+            clearEditDateBtn.classList.add('hidden');
+          });
+          dateWrap.appendChild(editDateInput);
+          dateWrap.appendChild(clearEditDateBtn);
+
+          const timeWrap = document.createElement('div');
+          timeWrap.className = 'datetime-field';
+          const editTimeInput = document.createElement('input');
+          editTimeInput.type = 'time';
+          editTimeInput.className = 'datetime-input';
+          editTimeInput.value = item.dueTime || '';
+          editTimeInput.setAttribute('aria-label', 'Heure de rappel');
+
+          const clearEditTimeBtn = document.createElement('button');
+          clearEditTimeBtn.type = 'button';
+          clearEditTimeBtn.className = `btn-clear-dt${editTimeInput.value ? '' : ' hidden'}`;
+          clearEditTimeBtn.title = "Effacer l'heure";
+          clearEditTimeBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+          editTimeInput.addEventListener('change', () => {
+            clearEditTimeBtn.classList.toggle('hidden', !editTimeInput.value);
+          });
+          clearEditTimeBtn.addEventListener('click', () => {
+            editTimeInput.value = '';
+            clearEditTimeBtn.classList.add('hidden');
+          });
+          timeWrap.appendChild(editTimeInput);
+          timeWrap.appendChild(clearEditTimeBtn);
+
+          dtRow.appendChild(dateWrap);
+          dtRow.appendChild(timeWrap);
+
           const saveBtn = document.createElement('button');
           saveBtn.type = 'submit';
           saveBtn.className = 'btn-inline-save';
@@ -3295,12 +3831,19 @@
           controlsRow.appendChild(cancelBtn);
 
           editForm.appendChild(editInput);
+          editForm.appendChild(dtRow);
           editForm.appendChild(controlsRow);
 
           editForm.addEventListener('submit', async (e) => {
             e.preventDefault();
             if (editInput.value.trim()) {
-              await updateTaskInStore(item.id, editInput.value, editSelect.value);
+              await updateTaskInStore(
+                item.id,
+                editInput.value,
+                editSelect.value,
+                editDateInput.value,
+                editTimeInput.value
+              );
             }
           });
 
@@ -3319,14 +3862,26 @@
             render();
           });
 
+          const badgesRow = document.createElement('div');
+          badgesRow.className = 'task-badges-row';
+
           const tagObj = getTagById(item.tag);
           const palette = TAG_COLORS[tagObj.color] || TAG_COLORS.slate;
           const pill = document.createElement('span');
           pill.className = `cat-pill ${palette.cls}`;
           pill.textContent = tagObj.label;
+          badgesRow.appendChild(pill);
+
+          const dueInfo = formatDeadlineDisplay(item.dueDate, item.dueTime);
+          if (dueInfo) {
+            const duePill = document.createElement('span');
+            duePill.className = `due-pill ${dueInfo.statusCls}`;
+            duePill.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>${dueInfo.label}</span>`;
+            badgesRow.appendChild(duePill);
+          }
 
           bodyDiv.appendChild(textSpan);
-          bodyDiv.appendChild(pill);
+          bodyDiv.appendChild(badgesRow);
           li.appendChild(bodyDiv);
 
           // Boutons d'action à droite
@@ -3902,14 +4457,85 @@
       });
 
       // Ajout d'une nouvelle tâche
+      const newDateInput = document.getElementById('newTaskDate');
+      const newTimeInput = document.getElementById('newTaskTime');
+      const clearNewDateBtn = document.getElementById('clearNewDateBtn');
+      const clearNewTimeBtn = document.getElementById('clearNewTimeBtn');
+
+      newDateInput.addEventListener('change', () => {
+        clearNewDateBtn.classList.toggle('hidden', !newDateInput.value);
+      });
+      newTimeInput.addEventListener('change', () => {
+        clearNewTimeBtn.classList.toggle('hidden', !newTimeInput.value);
+      });
+      clearNewDateBtn.addEventListener('click', () => {
+        newDateInput.value = '';
+        clearNewDateBtn.classList.add('hidden');
+      });
+      clearNewTimeBtn.addEventListener('click', () => {
+        newTimeInput.value = '';
+        clearNewTimeBtn.classList.add('hidden');
+      });
+
       document.getElementById('addTaskForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const input = document.getElementById('newTaskInput');
         const catSelect = document.getElementById('newTaskCategory');
         const text = input.value.trim();
         if (!text) return;
+        const dVal = newDateInput.value;
+        const tVal = newTimeInput.value;
         input.value = '';
-        await addTaskToStore(text, catSelect.value);
+        newDateInput.value = '';
+        newTimeInput.value = '';
+        clearNewDateBtn.classList.add('hidden');
+        clearNewTimeBtn.classList.add('hidden');
+        await addTaskToStore(text, catSelect.value, dVal, tVal);
+      });
+
+      // Gestion des notifications et rappels
+      document.getElementById('notifToggleBtn').addEventListener('click', openNotifModal);
+      document.getElementById('closeNotifModalX').addEventListener('click', closeNotifModal);
+      document.getElementById('closeNotifModalBtn').addEventListener('click', closeNotifModal);
+      document.getElementById('notifModal').addEventListener('click', (e) => {
+        if (e.target.id === 'notifModal') closeNotifModal();
+      });
+
+      document.getElementById('enableNotifBannerBtn').addEventListener('click', async () => {
+        await requestNotificationPermissionFromUser();
+      });
+      document.getElementById('dismissNotifBannerBtn').addEventListener('click', () => {
+        notifPrefs.bannerDismissed = true;
+        saveNotifPrefs();
+        document.getElementById('notifPermissionBanner').classList.add('hidden');
+      });
+
+      document.getElementById('notifEnabledCheck').addEventListener('change', async (e) => {
+        if (e.target.checked) {
+          const ok = await requestNotificationPermissionFromUser();
+          e.target.checked = ok;
+        } else {
+          notifPrefs.enabled = false;
+          saveNotifPrefs();
+          updateNotifHeaderButton();
+          showToast('Rappels désactivés sur cet appareil.');
+        }
+        openNotifModal();
+      });
+
+      document.getElementById('notifDefaultHourInput').addEventListener('change', (e) => {
+        notifPrefs.defaultHour = e.target.value || '09:00';
+        saveNotifPrefs();
+        showToast(`Heure par défaut enregistrée (${notifPrefs.defaultHour}).`);
+      });
+
+      document.getElementById('testNotifBtn').addEventListener('click', async () => {
+        await requestNotificationPermissionFromUser();
+        await dispatchSystemNotification(
+          'Test · Ma Checklist',
+          'Vos notifications de rappel fonctionnent parfaitement !',
+          'checklist-test-notif'
+        );
       });
 
       document.getElementById('newTaskCategory').addEventListener('change', () => {
@@ -4006,7 +4632,9 @@
         const lines = [`=== ${active.title} ===`];
         items.forEach(it => {
           const tagObj = getTagById(it.tag);
-          lines.push(`${it.done ? '[x]' : '[ ]'} ${it.text} (${tagObj.label})`);
+          const dueInfo = formatDeadlineDisplay(it.dueDate, it.dueTime);
+          const dueTxt = dueInfo ? ` · ⏰ ${dueInfo.label}` : '';
+          lines.push(`${it.done ? '[x]' : '[ ]'} ${it.text} (${tagObj.label}${dueTxt})`);
         });
         const textOut = lines.join('\n');
 
@@ -4090,9 +4718,12 @@
     // =========================================================================
     // DÉBUT BLOC JS : DÉMARRAGE DE L'APPLICATION & OBSERVATEUR D'AUTHENTIFICATION
     // =========================================================================
+    loadNotifPrefs();
     applyTheme(SafeStorage.getItem(THEME_KEY) || 'dark');
+    updateNotifHeaderButton();
     initAuthHandlers();
     initAppHandlers();
+    startNotificationScheduler();
 
     onAuthStateChanged(auth, (user) => {
       if (user) {
@@ -4109,6 +4740,7 @@
         stopFirestoreSync();
         if (!isLocalMode) {
           switchToAuthScreen();
+          checkDueTaskNotifications();
         }
       }
     });
@@ -4116,24 +4748,14 @@
     // FIN BLOC JS : DÉMARRAGE DE L'APPLICATION & OBSERVATEUR D'AUTHENTIFICATION
     // =========================================================================
   </script>
-  <!-- ===================================================================== -->
-  <!-- FIN BLOC JAVASCRIPT                                                   -->
-  <!-- ===================================================================== -->
 
-  <!-- ===================================================================== -->
-  <!-- DÉBUT BLOC PWA : ENREGISTREMENT DU SERVICE WORKER (sw.js)             -->
-  <!-- ===================================================================== -->
+  <!-- Enregistrement du Service Worker PWA si hébergé en HTTPS -->
   <script>
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker
-          .register('./sw.js')
-          .catch((error) => console.warn('Service Worker non enregistré :', error));
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
       });
     }
   </script>
-  <!-- ===================================================================== -->
-  <!-- FIN BLOC PWA : ENREGISTREMENT DU SERVICE WORKER                       -->
-  <!-- ===================================================================== -->
 </body>
 </html>
