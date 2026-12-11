@@ -1859,7 +1859,8 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
       </div>
-      <p class="modal-desc">Créez, renommez ou supprimez vos étiquettes (synchronisées sur tous vos appareils).</p>
+      <p class="modal-desc" style="margin-bottom: 8px;">Créez, renommez ou supprimez vos étiquettes (synchronisées sur tous vos appareils).</p>
+      <div id="tagsSyncFeedback" class="auth-feedback hidden" style="margin-bottom: 10px;" role="status"></div>
 
       <form id="createTagForm" class="tag-create-box">
         <div class="tag-create-row">
@@ -2024,6 +2025,7 @@
     let flashClearTimer = null;
     let newTagSelectedColor = 'blue';
     let editingTagId = null;
+    let lastAppliedTagsUpdatedAt = 0;
     // =========================================================================
     // FIN BLOC JS : CONSTANTES & ÉTAT DE L'APPLICATION
     // =========================================================================
@@ -2464,28 +2466,115 @@
       const raw = SafeStorage.getItem(LOCAL_TAGS_KEY);
       if (raw) {
         try {
-          userTags = normalizeTagsArray(JSON.parse(raw));
-          return;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            userTags = normalizeTagsArray(parsed);
+            return;
+          }
+          if (parsed && Array.isArray(parsed.tags)) {
+            userTags = normalizeTagsArray(parsed.tags);
+            lastAppliedTagsUpdatedAt = Number(parsed.tagsUpdatedAt) || 0;
+            return;
+          }
         } catch (e) {}
       }
       userTags = DEFAULT_TAGS.map(t => ({ ...t }));
+      lastAppliedTagsUpdatedAt = 0;
+    }
+
+    function setTagsSyncFeedback(msg = '', type = 'success') {
+      const el = document.getElementById('tagsSyncFeedback');
+      if (!el) return;
+      if (!msg) {
+        el.classList.add('hidden');
+        el.textContent = '';
+        return;
+      }
+      el.textContent = msg;
+      el.className = `auth-feedback ${type}`;
+    }
+
+    function applyIncomingTags(rawTags, incomingTimestamp = 0) {
+      if (!Array.isArray(rawTags) || rawTags.length === 0) return false;
+      const ts = Number(incomingTimestamp) || 0;
+      if (ts > 0 && ts < lastAppliedTagsUpdatedAt) return false;
+
+      userTags = normalizeTagsArray(rawTags);
+      if (ts > 0) lastAppliedTagsUpdatedAt = ts;
+
+      if (isLocalOnlyMode) {
+        SafeStorage.setItem(LOCAL_TAGS_KEY, JSON.stringify({
+          tags: userTags,
+          tagsUpdatedAt: lastAppliedTagsUpdatedAt
+        }));
+      } else if (currentUser) {
+        SafeStorage.setItem(getUserTagsBackupKey(currentUser.uid), JSON.stringify({
+          tags: userTags,
+          tagsUpdatedAt: lastAppliedTagsUpdatedAt
+        }));
+      }
+
+      populateTagSelects();
+      render();
+      if (document.getElementById('tagsManagerModal').classList.contains('open')) {
+        renderTagsManagerList();
+      }
+      return true;
     }
 
     async function persistUserTags() {
+      const now = Date.now();
+      lastAppliedTagsUpdatedAt = now;
+
       if (isLocalOnlyMode) {
-        SafeStorage.setItem(LOCAL_TAGS_KEY, JSON.stringify(userTags));
+        SafeStorage.setItem(LOCAL_TAGS_KEY, JSON.stringify({
+          tags: userTags,
+          tagsUpdatedAt: now
+        }));
+        setTagsSyncFeedback('Types enregistrés localement sur cet appareil.', 'success');
         return;
       }
       if (!currentUser) return;
-      SafeStorage.setItem(getUserTagsBackupKey(currentUser.uid), JSON.stringify(userTags));
-      try {
-        await setDoc(getUserTagsDoc(currentUser.uid), {
+
+      SafeStorage.setItem(getUserTagsBackupKey(currentUser.uid), JSON.stringify({
+        tags: userTags,
+        tagsUpdatedAt: now
+      }));
+      setTagsSyncFeedback('Enregistrement dans la base de données...', 'success');
+
+      const writePromises = [
+        setDoc(getUserTagsDoc(currentUser.uid), {
+          id: USER_TAGS_DOC_ID,
+          type: 'user_tags',
           tags: userTags,
+          tagsUpdatedAt: now,
           updatedAt: serverTimestamp()
-        });
-      } catch (err) {
-        console.error('Erreur sauvegarde des types Firestore :', err);
-        showToast('Types enregistrés localement, synchronisation en attente...');
+        })
+      ];
+
+      // Miroir de sécurité sur les documents de listes existants pour garantir
+      // la propagation temps réel même si le document dédié est filtré par une règle
+      lists.forEach(list => {
+        writePromises.push(
+          updateDoc(getUserListDoc(currentUser.uid, list.id), {
+            userTags: userTags,
+            tagsUpdatedAt: now,
+            updatedAt: serverTimestamp()
+          })
+        );
+      });
+
+      const results = await Promise.allSettled(writePromises);
+      const anySucceeded = results.some(r => r.status === 'fulfilled');
+      const firstRejected = results.find(r => r.status === 'rejected');
+
+      if (anySucceeded) {
+        setTagsSyncFeedback('✓ Types enregistrés et synchronisés avec le cloud.', 'success');
+      } else {
+        const errCode = firstRejected?.reason?.code || 'inconnu';
+        console.error('Erreur sauvegarde des types Firestore :', firstRejected?.reason);
+        setTagsSyncFeedback(`Erreur base de données (${errCode}) : vérifiez vos règles Firestore.`, 'error');
+        showToast(`Échec sauvegarde cloud (${errCode}).`);
       }
     }
 
@@ -2552,10 +2641,19 @@
         unsubscribeTags = null;
       }
 
+      lastAppliedTagsUpdatedAt = 0;
       const cachedRaw = SafeStorage.getItem(getUserTagsBackupKey(user.uid));
       if (cachedRaw) {
         try {
-          userTags = normalizeTagsArray(JSON.parse(cachedRaw));
+          const parsed = JSON.parse(cachedRaw);
+          if (Array.isArray(parsed)) {
+            userTags = normalizeTagsArray(parsed);
+          } else if (parsed && Array.isArray(parsed.tags)) {
+            userTags = normalizeTagsArray(parsed.tags);
+            lastAppliedTagsUpdatedAt = Number(parsed.tagsUpdatedAt) || 0;
+          } else {
+            userTags = DEFAULT_TAGS.map(t => ({ ...t }));
+          }
         } catch (e) {
           userTags = DEFAULT_TAGS.map(t => ({ ...t }));
         }
@@ -2567,15 +2665,8 @@
       unsubscribeTags = onSnapshot(getUserTagsDoc(user.uid), { includeMetadataChanges: true }, (docSnap) => {
         if (docSnap.exists()) {
           const data = docSnap.data();
-          if (Array.isArray(data.tags) && data.tags.length > 0) {
-            userTags = normalizeTagsArray(data.tags);
-            SafeStorage.setItem(getUserTagsBackupKey(user.uid), JSON.stringify(userTags));
-            populateTagSelects();
-            render();
-            if (document.getElementById('tagsManagerModal').classList.contains('open')) {
-              renderTagsManagerList();
-            }
-          }
+          const remoteTs = Number(data.tagsUpdatedAt) || (data.updatedAt && typeof data.updatedAt.toMillis === 'function' ? data.updatedAt.toMillis() : 0);
+          applyIncomingTags(data.tags, remoteTs);
         }
       }, (err) => {
         console.warn('Écoute des types personnalisés :', err);
@@ -2599,6 +2690,7 @@
     function openTagsManagerModal() {
       editingTagId = null;
       newTagSelectedColor = 'blue';
+      setTagsSyncFeedback('');
       document.getElementById('newTagLabelInput').value = '';
       const refreshNewTagSwatches = () => {
         renderColorSwatches(
@@ -2885,6 +2977,8 @@
         id: defaultId,
         name: 'Ma liste du jour',
         autoSort: false,
+        userTags: userTags,
+        tagsUpdatedAt: lastAppliedTagsUpdatedAt || Date.now(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         itemsMap: {}
@@ -2994,8 +3088,19 @@
         }
 
         initialSnapshotHandled = true;
+        let newestEmbeddedTags = null;
+        let newestEmbeddedTs = lastAppliedTagsUpdatedAt;
+
         lists = listDocs.map((docSnap, idx) => {
-          const normalized = normalizeListObject(docSnap.id, docSnap.data(), idx);
+          const rawData = docSnap.data();
+          if (Array.isArray(rawData.userTags) && rawData.userTags.length > 0) {
+            const docTagsTs = Number(rawData.tagsUpdatedAt) || 0;
+            if (docTagsTs > newestEmbeddedTs) {
+              newestEmbeddedTs = docTagsTs;
+              newestEmbeddedTags = rawData.userTags;
+            }
+          }
+          const normalized = normalizeListObject(docSnap.id, rawData, idx);
           if (normalized.needsSchemaMigration && !snapshot.metadata.fromCache) {
             updateDoc(getUserListDoc(user.uid, docSnap.id), {
               id: docSnap.id,
@@ -3008,6 +3113,10 @@
           }
           return normalized;
         });
+
+        if (newestEmbeddedTags) {
+          applyIncomingTags(newestEmbeddedTags, newestEmbeddedTs);
+        }
 
         if (!activeListId || !lists.some(l => l.id === activeListId)) {
           activeListId = lists[0].id;
@@ -3528,6 +3637,8 @@
             id: newId,
             name,
             autoSort: false,
+            userTags: userTags,
+            tagsUpdatedAt: lastAppliedTagsUpdatedAt || Date.now(),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
             itemsMap: {}
@@ -3567,6 +3678,8 @@
             id: newId,
             name: `${cur.name} (copie)`,
             autoSort: cur.autoSort,
+            userTags: userTags,
+            tagsUpdatedAt: lastAppliedTagsUpdatedAt || Date.now(),
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
             itemsMap: clonedMap
