@@ -2249,7 +2249,6 @@
     let isLocalMode = false;
     let authMode = 'login';
     let unsubscribeLists = null;
-    let unsubscribeTags = null;
     let isInitialBootstrapping = false;
 
     let lists = [];
@@ -2816,7 +2815,6 @@
           }
           const fallbackId = getDefaultTagId();
 
-          // Réassigner les tâches qui utilisaient le type supprimé
           for (const l of lists) {
             if (!l || !l.itemsMap) continue;
             const affectedIds = Object.keys(l.itemsMap).filter((tid) => l.itemsMap[tid].tag === tag.id);
@@ -2937,7 +2935,7 @@
 
     async function registerBackgroundWebPush(vapidKeyInput) {
       const statusEl = document.getElementById('pushTokenStatus');
-      const vapidKey = String(vapidKeyInput || '').trim();
+      const vapidKey = String(vapidKeyInput || '').replace(/^["']|["']$/g, '').trim();
       if (!vapidKey) {
         if (statusEl) statusEl.textContent = 'Collez votre clé publique VAPID Firebase ci-dessus.';
         return;
@@ -2953,7 +2951,11 @@
 
       try {
         if (statusEl) statusEl.textContent = 'Enregistrement du canal Web Push en cours...';
-        const reg = await navigator.serviceWorker.ready;
+        let reg = await navigator.serviceWorker.getRegistration();
+        if (!reg && window.location.protocol.startsWith('http')) {
+          reg = await navigator.serviceWorker.register('./sw.js');
+        }
+        await navigator.serviceWorker.ready;
         const { getMessaging, getToken } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging.js");
         const messaging = getMessaging(app);
         const token = await getToken(messaging, {
@@ -3260,13 +3262,16 @@
         Object.entries(rawData.itemsMap).forEach(([key, val], idx) => {
           if (!val || typeof val !== 'object') return;
           const id = String(val.id || key);
+          const dueDate = typeof val.dueDate === 'string' ? val.dueDate : '';
+          const dueTime = typeof val.dueTime === 'string' ? val.dueTime : '';
           map[id] = {
             id,
             text: String(val.text || '').trim(),
             done: Boolean(val.done),
             tag: String(val.tag || getDefaultTagId()),
-            dueDate: typeof val.dueDate === 'string' ? val.dueDate : '',
-            dueTime: typeof val.dueTime === 'string' ? val.dueTime : '',
+            dueDate,
+            dueTime,
+            dueAtMs: typeof val.dueAtMs === 'number' ? val.dueAtMs : getDeadlineTimestampMs(dueDate, dueTime),
             notified: Boolean(val.notified),
             order: typeof val.order === 'number' ? val.order : idx
           };
@@ -3275,13 +3280,16 @@
         rawData.items.forEach((val, idx) => {
           if (!val || typeof val !== 'object') return;
           const id = String(val.id || uid('item'));
+          const dueDate = typeof val.dueDate === 'string' ? val.dueDate : '';
+          const dueTime = typeof val.dueTime === 'string' ? val.dueTime : '';
           map[id] = {
             id,
             text: String(val.text || '').trim(),
             done: Boolean(val.done),
             tag: String(val.tag || getDefaultTagId()),
-            dueDate: typeof val.dueDate === 'string' ? val.dueDate : '',
-            dueTime: typeof val.dueTime === 'string' ? val.dueTime : '',
+            dueDate,
+            dueTime,
+            dueAtMs: typeof val.dueAtMs === 'number' ? val.dueAtMs : getDeadlineTimestampMs(dueDate, dueTime),
             notified: Boolean(val.notified),
             order: typeof val.order === 'number' ? val.order : idx
           };
@@ -3292,18 +3300,24 @@
 
     function getSortedItems(list) {
       if (!list || !list.itemsMap) return [];
-      const arr = Object.values(list.itemsMap).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-      if (!list.autoSort) return arr;
-      const todo = arr.filter((i) => !i.done);
-      const done = arr.filter((i) => i.done);
-      return [...todo, ...done];
+      const arr = Object.values(list.itemsMap);
+      arr.sort((a, b) => {
+        if (list.autoSort && a.done !== b.done) {
+          return a.done ? 1 : -1;
+        }
+        return (a.order ?? 0) - (b.order ?? 0);
+      });
+      return arr;
+    }
+
+    function getActiveList() {
+      if (lists.length === 0) return null;
+      return lists.find((l) => l.id === activeListId) || lists[0];
     }
 
     function saveLocalOfflineState() {
-      SafeStorage.setItem(LOCAL_OFFLINE_KEY, JSON.stringify({
-        lists,
-        activeListId
-      }));
+      SafeStorage.setItem(LOCAL_OFFLINE_KEY, JSON.stringify({ lists, activeListId }));
+      syncRemindersToIndexedDB();
     }
 
     function loadLocalOfflineState() {
@@ -3314,225 +3328,152 @@
           if (parsed && Array.isArray(parsed.lists) && parsed.lists.length > 0) {
             lists = parsed.lists.map((l, idx) => ({
               id: l.id || uid('list'),
-              title: l.title || 'Ma liste',
+              title: l.title || 'Ma liste du jour',
               autoSort: Boolean(l.autoSort),
-              createdAtMs: typeof l.createdAtMs === 'number' ? l.createdAtMs : idx,
+              createdAtMs: Number(l.createdAtMs || idx),
               itemsMap: normalizeItemsMap(l)
             }));
-            activeListId = parsed.activeListId && lists.some((l) => l.id === parsed.activeListId)
-              ? parsed.activeListId
-              : lists[0].id;
+            activeListId = parsed.activeListId || lists[0].id;
             return;
           }
         }
       } catch (e) {}
 
-      const defaultId = uid('list');
+      const defId = uid('list');
       lists = [{
-        id: defaultId,
+        id: defId,
         title: 'Ma liste du jour',
         autoSort: false,
         createdAtMs: Date.now(),
         itemsMap: {}
       }];
-      activeListId = defaultId;
+      activeListId = defId;
       saveLocalOfflineState();
     }
 
-    function detectLegacyLocalLists() {
-      const allKeys = [...LEGACY_LOCAL_KEYS, LOCAL_OFFLINE_KEY];
-      for (const k of allKeys) {
-        try {
-          const raw = SafeStorage.getItem(k);
-          if (!raw) continue;
-          const parsed = JSON.parse(raw);
-          const candidateLists = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.lists) ? parsed.lists : null);
-          if (candidateLists && candidateLists.length > 0) {
-            const hasContent = candidateLists.some((l) => {
-              const map = normalizeItemsMap(l);
-              return Object.keys(map).length > 0 || (l.title && l.title !== 'Ma liste du jour');
-            });
-            if (hasContent) return { key: k, lists: candidateLists };
-          }
-        } catch (e) {}
-      }
-      return null;
-    }
-
-    async function migrateLegacyListsToCloud() {
-      if (!currentUser || isLocalMode) return;
-      const found = detectLegacyLocalLists();
-      if (!found) {
-        document.getElementById('migrationBanner').classList.add('hidden');
-        return;
-      }
-
-      setSyncBadge('syncing', 'Import...');
-      try {
-        const batch = writeBatch(db);
-        found.lists.forEach((l, idx) => {
-          const newId = uid('list');
-          const docRef = doc(db, 'users', currentUser.uid, 'lists', newId);
-          batch.set(docRef, {
-            title: String(l.title || 'Liste importée').trim(),
-            autoSort: Boolean(l.autoSort),
-            createdAtMs: Date.now() + idx,
-            itemsMap: normalizeItemsMap(l),
-            updatedAt: serverTimestamp()
-          });
-        });
-        await batch.commit();
-        LEGACY_LOCAL_KEYS.forEach((k) => SafeStorage.removeItem(k));
-        SafeStorage.removeItem(LOCAL_OFFLINE_KEY);
-        document.getElementById('migrationBanner').classList.add('hidden');
-        setSyncBadge('live', 'En direct');
-        showToast('Vos listes locales ont été importées dans votre compte !');
-      } catch (err) {
-        console.error('Erreur migration locale :', err);
-        setSyncBadge('offline', 'Erreur sync');
-        showToast(`Erreur d'import : ${translateFirebaseError(err)}`);
-      }
-    }
-
-    function stopRealtimeSync() {
-      if (typeof unsubscribeLists === 'function') {
+    function startFirestoreListsSync(user) {
+      if (unsubscribeLists) {
         unsubscribeLists();
         unsubscribeLists = null;
       }
-      if (typeof unsubscribeTags === 'function') {
-        unsubscribeTags();
-        unsubscribeTags = null;
-      }
-      knownItemStates.clear();
-      recentlyUpdatedIds.clear();
-    }
 
-    function startRealtimeSync(user) {
-      stopRealtimeSync();
-      setSyncBadge('syncing', 'Synchro...');
+      const listsCol = collection(db, 'users', user.uid, 'lists');
+      setSyncBadge('syncing', 'Connexion...');
 
-      const tagsDocRef = doc(db, 'users', user.uid, 'lists', USER_TAGS_DOC_ID);
-      unsubscribeTags = onSnapshot(
-        tagsDocRef,
-        (snap) => {
-          if (snap.exists()) {
-            const d = snap.data() || {};
-            if (Array.isArray(d.tags)) {
-              applyRemoteTagsIfNewer(d.tags, d.tagsUpdatedAt);
-            }
-          }
-        },
-        (err) => {
-          console.warn('Listener types Firestore :', err);
-        }
-      );
-
-      const listsColRef = collection(db, 'users', user.uid, 'lists');
       unsubscribeLists = onSnapshot(
-        listsColRef,
+        listsCol,
+        { includeMetadataChanges: true },
         async (snapshot) => {
-          if (snapshot.metadata.fromCache && !navigator.onLine) {
+          const isFromCache = snapshot.metadata.fromCache;
+          const hasPending = snapshot.metadata.hasPendingWrites;
+
+          if (hasPending) {
+            setSyncBadge('syncing', 'Synchro...');
+          } else if (isFromCache && !navigator.onLine) {
             setSyncBadge('offline', 'Hors-ligne');
           } else {
             setSyncBadge('live', 'En direct');
           }
 
-          const fetchedLists = [];
-          let newestTagsSnapshot = null;
-          let newestTagsTs = 0;
+          let newestRemoteTags = null;
+          let newestRemoteTagsTs = 0;
+          const nextLists = [];
 
           snapshot.forEach((docSnap) => {
-            if (
-              docSnap.id === USER_TAGS_DOC_ID ||
-              docSnap.id === '__user_tags__' ||
-              docSnap.id.startsWith('system_device_')
-            ) {
+            const docId = docSnap.id;
+            const data = docSnap.data() || {};
+
+            if (docId === USER_TAGS_DOC_ID || data.isSystemTagsDoc) {
+              if (Array.isArray(data.tags)) {
+                const ts = Number(data.tagsUpdatedAt || 0);
+                if (ts >= newestRemoteTagsTs) {
+                  newestRemoteTagsTs = ts;
+                  newestRemoteTags = data.tags;
+                }
+              }
               return;
             }
-            const data = docSnap.data() || {};
-            if (data.isSystemTagsDoc || data.isDeviceTokenDoc) return;
 
-            if (Array.isArray(data.tagsSnapshot) && Number(data.tagsUpdatedAt || 0) >= newestTagsTs) {
-              newestTagsTs = Number(data.tagsUpdatedAt || 0);
-              newestTagsSnapshot = data.tagsSnapshot;
+            if (docId === '__user_tags__') return;
+
+            if (Array.isArray(data.tagsSnapshot) && data.tagsSnapshot.length > 0) {
+              const snapTs = Number(data.tagsUpdatedAt || 0);
+              if (snapTs > newestRemoteTagsTs) {
+                newestRemoteTagsTs = snapTs;
+                newestRemoteTags = data.tagsSnapshot;
+              }
             }
 
             const itemsMap = normalizeItemsMap(data);
-            fetchedLists.push({
-              id: docSnap.id,
-              title: String(data.title || 'Sans titre'),
+
+            // Migration automatique de l'ancien format tableau `items` vers `itemsMap`
+            if (Array.isArray(data.items) && !data.itemsMap && !isFromCache) {
+              setDoc(
+                doc(db, 'users', user.uid, 'lists', docId),
+                { itemsMap, items: deleteField(), updatedAt: serverTimestamp() },
+                { merge: true }
+              ).catch(() => {});
+            }
+
+            nextLists.push({
+              id: docId,
+              title: data.title || 'Liste sans titre',
               autoSort: Boolean(data.autoSort),
-              createdAtMs: typeof data.createdAtMs === 'number' ? data.createdAtMs : 0,
-              itemsMap,
-              hadLegacyArray: !data.itemsMap && Array.isArray(data.items)
+              createdAtMs: Number(data.createdAtMs || 0),
+              itemsMap
             });
           });
 
-          if (newestTagsSnapshot) {
-            applyRemoteTagsIfNewer(newestTagsSnapshot, newestTagsTs);
+          if (newestRemoteTags) {
+            applyRemoteTagsIfNewer(newestRemoteTags, newestRemoteTagsTs);
           }
 
-          if (fetchedLists.length === 0 && !snapshot.metadata.fromCache && !isInitialBootstrapping) {
+          // Création automatique d'une première liste uniquement si le serveur confirme 0 liste
+          if (nextLists.length === 0 && !isFromCache && !isInitialBootstrapping) {
             isInitialBootstrapping = true;
             try {
-              const firstId = uid('list');
-              await setDoc(doc(db, 'users', user.uid, 'lists', firstId), {
+              const firstListId = uid('list');
+              await setDoc(doc(db, 'users', user.uid, 'lists', firstListId), {
                 title: 'Ma liste du jour',
                 autoSort: false,
                 createdAtMs: Date.now(),
                 itemsMap: {},
                 updatedAt: serverTimestamp()
               });
-            } catch (e) {
-              console.error('Erreur création liste initiale :', e);
             } finally {
               isInitialBootstrapping = false;
             }
             return;
           }
 
-          fetchedLists.sort((a, b) => (a.createdAtMs - b.createdAtMs) || a.title.localeCompare(b.title));
+          nextLists.sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
 
-          // Détecter les tâches modifiées depuis un autre terminal pour le flash visuel
-          const isFirstLoad = knownItemStates.size === 0;
-          const nextKnown = new Map();
-          fetchedLists.forEach((l) => {
-            Object.values(l.itemsMap).forEach((it) => {
-              const sig = `${it.text}|${it.done}|${it.tag}|${it.dueDate || ''}|${it.dueTime || ''}|${it.order}`;
-              nextKnown.set(it.id, sig);
-              if (!isFirstLoad && knownItemStates.has(it.id) && knownItemStates.get(it.id) !== sig) {
-                recentlyUpdatedIds.add(it.id);
-                setTimeout(() => recentlyUpdatedIds.delete(it.id), 1500);
+          // Détection des tâches modifiées par un autre terminal pour le flash visuel
+          nextLists.forEach((l) => {
+            Object.values(l.itemsMap).forEach((item) => {
+              const sig = `${item.text}|${item.done}|${item.tag}|${item.dueDate}|${item.dueTime}|${item.order}`;
+              const prevSig = knownItemStates.get(item.id);
+              if (prevSig !== undefined && prevSig !== sig) {
+                recentlyUpdatedIds.add(item.id);
+                setTimeout(() => recentlyUpdatedIds.delete(item.id), 1500);
               }
+              knownItemStates.set(item.id, sig);
             });
           });
-          knownItemStates.clear();
-          nextKnown.forEach((v, k) => knownItemStates.set(k, v));
 
-          // Migration silencieuse de l'ancien format items[] vers itemsMap{}
-          fetchedLists.forEach((l) => {
-            if (l.hadLegacyArray) {
-              updateDoc(doc(db, 'users', user.uid, 'lists', l.id), {
-                itemsMap: l.itemsMap,
-                items: deleteField(),
-                updatedAt: serverTimestamp()
-              }).catch(() => {});
-            }
-          });
-
-          lists = fetchedLists;
-          if (!activeListId || !lists.some((l) => l.id === activeListId)) {
-            activeListId = lists[0] ? lists[0].id : null;
+          lists = nextLists;
+          if (lists.length > 0 && !lists.some((l) => l.id === activeListId)) {
+            activeListId = lists[0].id;
           }
 
           render();
           syncRemindersToIndexedDB();
           checkDueTaskNotifications();
         },
-        (err) => {
-          console.error('Erreur temps réel Firestore :', err);
+        (error) => {
+          console.error('Erreur listener Firestore :', error);
           setSyncBadge('offline', 'Erreur sync');
-          showToast(`Erreur synchronisation : ${translateFirebaseError(err)}`);
+          showToast(`Synchronisation : ${translateFirebaseError(error)}`);
         }
       );
     }
@@ -3541,13 +3482,9 @@
     // =========================================================================
 
     // =========================================================================
-    // DÉBUT BLOC JS : OPÉRATIONS CRUD SUR LES LISTES ET LES TÂCHES
+    // DÉBUT BLOC JS : OPÉRATIONS CRUD LISTES & TÂCHES (ATOMIQUES TEMPS RÉEL)
     // =========================================================================
-    function getActiveList() {
-      return lists.find((l) => l.id === activeListId) || lists[0] || null;
-    }
-
-    async function createNewList(title, initialItemsMap = {}) {
+    async function createNewList(title) {
       const cleanTitle = String(title || '').trim();
       if (!cleanTitle) return;
       const newId = uid('list');
@@ -3557,16 +3494,16 @@
         title: cleanTitle,
         autoSort: false,
         createdAtMs: nowMs,
-        itemsMap: initialItemsMap
+        itemsMap: {}
       };
 
+      lists.push(newListObj);
       activeListId = newId;
+      editingTaskId = null;
+      render();
+
       if (!currentUser || isLocalMode) {
-        lists.push(newListObj);
         saveLocalOfflineState();
-        render();
-        syncRemindersToIndexedDB();
-        showToast(`Liste « ${cleanTitle} » créée.`);
         return;
       }
 
@@ -3576,96 +3513,118 @@
           title: cleanTitle,
           autoSort: false,
           createdAtMs: nowMs,
-          itemsMap: initialItemsMap,
+          itemsMap: {},
           updatedAt: serverTimestamp()
         });
         setSyncBadge('live', 'En direct');
-        showToast(`Liste « ${cleanTitle} » créée.`);
       } catch (err) {
         setSyncBadge('offline', 'Erreur sync');
-        showToast(`Erreur : ${translateFirebaseError(err)}`);
+        showToast(`Erreur création liste : ${translateFirebaseError(err)}`);
       }
     }
 
     async function renameActiveList(newTitle) {
       const list = getActiveList();
-      const clean = String(newTitle || '').trim();
-      if (!list || !clean || clean === list.title) return;
+      const cleanTitle = String(newTitle || '').trim();
+      if (!list || !cleanTitle || list.title === cleanTitle) return;
 
-      list.title = clean;
+      list.title = cleanTitle;
       render();
 
       if (!currentUser || isLocalMode) {
         saveLocalOfflineState();
-        showToast('Liste renommée.');
         return;
       }
 
       setSyncBadge('syncing', 'Synchro...');
       try {
         await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), {
-          title: clean,
+          title: cleanTitle,
           updatedAt: serverTimestamp()
         });
         setSyncBadge('live', 'En direct');
-        showToast('Liste renommée.');
       } catch (err) {
         setSyncBadge('offline', 'Erreur sync');
-        showToast(`Erreur : ${translateFirebaseError(err)}`);
+        showToast(`Erreur renommage : ${translateFirebaseError(err)}`);
       }
     }
 
     async function duplicateActiveList() {
-      const list = getActiveList();
-      if (!list) return;
-      const clonedMap = {};
-      Object.values(list.itemsMap).forEach((it, idx) => {
-        const newItemId = uid('item');
-        clonedMap[newItemId] = {
-          id: newItemId,
-          text: it.text,
-          done: false,
-          tag: it.tag,
-          dueDate: it.dueDate || '',
-          dueTime: it.dueTime || '',
+      const source = getActiveList();
+      if (!source) return;
+
+      const newId = uid('list');
+      const nowMs = Date.now();
+      const clonedItemsMap = {};
+      Object.values(source.itemsMap).forEach((item, idx) => {
+        const clonedId = uid('item');
+        clonedItemsMap[clonedId] = {
+          ...item,
+          id: clonedId,
           notified: false,
-          order: typeof it.order === 'number' ? it.order : idx
+          order: typeof item.order === 'number' ? item.order : idx
         };
       });
-      await createNewList(`${list.title} (copie)`, clonedMap);
+
+      const duplicated = {
+        id: newId,
+        title: `${source.title} (copie)`,
+        autoSort: Boolean(source.autoSort),
+        createdAtMs: nowMs,
+        itemsMap: clonedItemsMap
+      };
+
+      lists.push(duplicated);
+      activeListId = newId;
+      render();
+      showToast('Liste dupliquée.');
+
+      if (!currentUser || isLocalMode) {
+        saveLocalOfflineState();
+        return;
+      }
+
+      setSyncBadge('syncing', 'Synchro...');
+      try {
+        await setDoc(doc(db, 'users', currentUser.uid, 'lists', newId), {
+          title: duplicated.title,
+          autoSort: duplicated.autoSort,
+          createdAtMs: nowMs,
+          itemsMap: clonedItemsMap,
+          updatedAt: serverTimestamp()
+        });
+        setSyncBadge('live', 'En direct');
+      } catch (err) {
+        setSyncBadge('offline', 'Erreur sync');
+        showToast(`Erreur duplication : ${translateFirebaseError(err)}`);
+      }
     }
 
     async function deleteActiveList() {
       const list = getActiveList();
       if (!list) return;
 
+      if (lists.length <= 1) {
+        showToast('Impossible de supprimer la dernière liste.');
+        return;
+      }
+
       const confirmed = await openCustomModal({
-        title: `Supprimer la liste « ${list.title} » ?`,
-        desc: 'Cette action est définitive et supprimera toutes les tâches de cette liste.',
-        confirmText: 'Supprimer définitivement',
+        title: `Supprimer « ${list.title} » ?`,
+        desc: 'Cette action supprimera définitivement la liste et toutes ses tâches sur tous vos appareils.',
+        confirmText: 'Supprimer',
         isDanger: true
       });
       if (!confirmed) return;
 
       const deletedId = list.id;
       lists = lists.filter((l) => l.id !== deletedId);
+      activeListId = lists[0] ? lists[0].id : null;
+      render();
+      showToast('Liste supprimée.');
 
       if (!currentUser || isLocalMode) {
-        if (lists.length === 0) {
-          const fallbackId = uid('list');
-          lists.push({
-            id: fallbackId,
-            title: 'Ma liste du jour',
-            autoSort: false,
-            createdAtMs: Date.now(),
-            itemsMap: {}
-          });
-        }
-        activeListId = lists[0].id;
         saveLocalOfflineState();
-        render();
-        syncRemindersToIndexedDB();
-        showToast('Liste supprimée.');
         return;
       }
 
@@ -3673,10 +3632,30 @@
       try {
         await deleteDoc(doc(db, 'users', currentUser.uid, 'lists', deletedId));
         setSyncBadge('live', 'En direct');
-        showToast('Liste supprimée.');
       } catch (err) {
         setSyncBadge('offline', 'Erreur sync');
         showToast(`Erreur suppression : ${translateFirebaseError(err)}`);
+      }
+    }
+
+    async function toggleAutoSortForActiveList(enabled) {
+      const list = getActiveList();
+      if (!list) return;
+      list.autoSort = Boolean(enabled);
+      render();
+
+      if (!currentUser || isLocalMode) {
+        saveLocalOfflineState();
+        return;
+      }
+
+      try {
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), {
+          autoSort: list.autoSort,
+          updatedAt: serverTimestamp()
+        });
+      } catch (err) {
+        showToast(`Erreur synchro tri : ${translateFirebaseError(err)}`);
       }
     }
 
@@ -3690,6 +3669,7 @@
       const itemId = uid('item');
       const finalDate = (dueDate || dueTime) ? (dueDate || getTodayDateStr()) : '';
       const finalTime = dueTime || '';
+      const dueAtMs = getDeadlineTimestampMs(finalDate, finalTime);
 
       const newItem = {
         id: itemId,
@@ -3698,6 +3678,7 @@
         tag: tagId || getDefaultTagId(),
         dueDate: finalDate,
         dueTime: finalTime,
+        dueAtMs,
         notified: false,
         order: nextOrder
       };
@@ -3726,17 +3707,17 @@
         setSyncBadge('live', 'En direct');
       } catch (err) {
         setSyncBadge('offline', 'Erreur sync');
-        showToast(`Erreur ajout : ${translateFirebaseError(err)}`);
+        showToast(`Erreur ajout tâche : ${translateFirebaseError(err)}`);
       }
     }
 
-    async function toggleTaskDone(taskId, done) {
+    async function toggleTaskDone(taskId, isDone) {
       const list = getActiveList();
       if (!list || !list.itemsMap[taskId]) return;
 
       const item = list.itemsMap[taskId];
-      item.done = Boolean(done);
-      knownItemStates.set(taskId, `${item.text}|${item.done}|${item.tag}|${item.dueDate || ''}|${item.dueTime || ''}|${item.order}`);
+      item.done = Boolean(isDone);
+      knownItemStates.set(taskId, `${item.text}|${item.done}|${item.tag}|${item.dueDate}|${item.dueTime}|${item.order}`);
       render();
       syncRemindersToIndexedDB();
 
@@ -3748,13 +3729,13 @@
       setSyncBadge('syncing', 'Synchro...');
       try {
         await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), {
-          [`itemsMap.${taskId}.done`]: Boolean(done),
+          [`itemsMap.${taskId}.done`]: item.done,
           updatedAt: serverTimestamp()
         });
         setSyncBadge('live', 'En direct');
       } catch (err) {
         setSyncBadge('offline', 'Erreur sync');
-        showToast(`Erreur : ${translateFirebaseError(err)}`);
+        showToast(`Erreur mise à jour : ${translateFirebaseError(err)}`);
       }
     }
 
@@ -3766,12 +3747,14 @@
       const item = list.itemsMap[taskId];
       const finalDate = (newDueDate || newDueTime) ? (newDueDate || getTodayDateStr()) : '';
       const finalTime = newDueTime || '';
-      const scheduleChanged = (item.dueDate || '') !== finalDate || (item.dueTime || '') !== finalTime;
+      const dueAtMs = getDeadlineTimestampMs(finalDate, finalTime);
+      const scheduleChanged = (item.dueDate || '') !== finalDate || (item.dueTime || '') !== finalTime || item.dueAtMs !== dueAtMs;
 
       item.text = cleanText;
       item.tag = newTagId || item.tag;
       item.dueDate = finalDate;
       item.dueTime = finalTime;
+      item.dueAtMs = dueAtMs;
       if (scheduleChanged) item.notified = false;
 
       editingTaskId = null;
@@ -3796,6 +3779,7 @@
           [`itemsMap.${taskId}.tag`]: item.tag,
           [`itemsMap.${taskId}.dueDate`]: finalDate,
           [`itemsMap.${taskId}.dueTime`]: finalTime,
+          [`itemsMap.${taskId}.dueAtMs`]: dueAtMs,
           updatedAt: serverTimestamp()
         };
         if (scheduleChanged) {
@@ -3837,17 +3821,20 @@
       }
     }
 
-    async function reorderTasks(orderedIds) {
+    async function applyNewTasksOrder(orderedIds) {
       const list = getActiveList();
       if (!list) return;
 
-      const payload = { updatedAt: serverTimestamp() };
+      const updatePayload = { updatedAt: serverTimestamp() };
       orderedIds.forEach((id, idx) => {
         if (list.itemsMap[id]) {
           list.itemsMap[id].order = idx;
-          payload[`itemsMap.${id}.order`] = idx;
+          const it = list.itemsMap[id];
+          knownItemStates.set(id, `${it.text}|${it.done}|${it.tag}|${it.dueDate}|${it.dueTime}|${it.order}`);
+          updatePayload[`itemsMap.${id}.order`] = idx;
         }
       });
+
       render();
 
       if (!currentUser || isLocalMode) {
@@ -3857,11 +3844,26 @@
 
       setSyncBadge('syncing', 'Synchro...');
       try {
-        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), payload);
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), updatePayload);
         setSyncBadge('live', 'En direct');
       } catch (err) {
         setSyncBadge('offline', 'Erreur sync');
+        showToast(`Erreur réorganisation : ${translateFirebaseError(err)}`);
       }
+    }
+
+    async function moveTaskRelative(taskId, delta) {
+      const list = getActiveList();
+      if (!list) return;
+      const sorted = getSortedItems(list);
+      const currentIndex = sorted.findIndex((i) => i.id === taskId);
+      const targetIndex = currentIndex + delta;
+      if (currentIndex < 0 || targetIndex < 0 || targetIndex >= sorted.length) return;
+
+      const reordered = [...sorted];
+      const [moved] = reordered.splice(currentIndex, 1);
+      reordered.splice(targetIndex, 0, moved);
+      await applyNewTasksOrder(reordered.map((i) => i.id));
     }
 
     async function setAllTasksDone(doneState) {
@@ -3870,11 +3872,14 @@
       const ids = Object.keys(list.itemsMap);
       if (ids.length === 0) return;
 
-      const payload = { updatedAt: serverTimestamp() };
+      const updatePayload = { updatedAt: serverTimestamp() };
       ids.forEach((id) => {
-        list.itemsMap[id].done = doneState;
-        payload[`itemsMap.${id}.done`] = doneState;
+        const it = list.itemsMap[id];
+        it.done = Boolean(doneState);
+        knownItemStates.set(id, `${it.text}|${it.done}|${it.tag}|${it.dueDate}|${it.dueTime}|${it.order}`);
+        updatePayload[`itemsMap.${id}.done`] = it.done;
       });
+
       render();
       syncRemindersToIndexedDB();
 
@@ -3885,10 +3890,11 @@
 
       setSyncBadge('syncing', 'Synchro...');
       try {
-        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), payload);
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), updatePayload);
         setSyncBadge('live', 'En direct');
       } catch (err) {
         setSyncBadge('offline', 'Erreur sync');
+        showToast(`Erreur action groupée : ${translateFirebaseError(err)}`);
       }
     }
 
@@ -3901,12 +3907,21 @@
         return;
       }
 
-      const payload = { updatedAt: serverTimestamp() };
+      const confirmed = await openCustomModal({
+        title: `Supprimer ${completedIds.length} tâche(s) cochée(s) ?`,
+        desc: 'Cette action est définitive.',
+        confirmText: 'Supprimer',
+        isDanger: true
+      });
+      if (!confirmed) return;
+
+      const updatePayload = { updatedAt: serverTimestamp() };
       completedIds.forEach((id) => {
         delete list.itemsMap[id];
         knownItemStates.delete(id);
-        payload[`itemsMap.${id}`] = deleteField();
+        updatePayload[`itemsMap.${id}`] = deleteField();
       });
+
       render();
       syncRemindersToIndexedDB();
       showToast(`${completedIds.length} tâche(s) supprimée(s).`);
@@ -3918,169 +3933,156 @@
 
       setSyncBadge('syncing', 'Synchro...');
       try {
-        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), payload);
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), updatePayload);
         setSyncBadge('live', 'En direct');
       } catch (err) {
         setSyncBadge('offline', 'Erreur sync');
-      }
-    }
-
-    async function toggleAutoSort(enabled) {
-      const list = getActiveList();
-      if (!list) return;
-      list.autoSort = Boolean(enabled);
-      render();
-
-      if (!currentUser || isLocalMode) {
-        saveLocalOfflineState();
-        return;
-      }
-
-      setSyncBadge('syncing', 'Synchro...');
-      try {
-        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), {
-          autoSort: Boolean(enabled),
-          updatedAt: serverTimestamp()
-        });
-        setSyncBadge('live', 'En direct');
-      } catch (err) {
-        setSyncBadge('offline', 'Erreur sync');
+        showToast(`Erreur suppression : ${translateFirebaseError(err)}`);
       }
     }
     // =========================================================================
-    // FIN BLOC JS : OPÉRATIONS CRUD SUR LES LISTES ET LES TÂCHES
+    // FIN BLOC JS : OPÉRATIONS CRUD LISTES & TÂCHES
     // =========================================================================
 
     // =========================================================================
-    // DÉBUT BLOC JS : RENDU DE L'INTERFACE UTILISATEUR
+    // DÉBUT BLOC JS : RENDU DE L'INTERFACE UTILISATEUR (LISTE, PROGRESSION, TÂCHES)
     // =========================================================================
-    function renderListSelect() {
-      const selectEl = document.getElementById('listSelect');
-      if (!selectEl) return;
-      selectEl.innerHTML = '';
-
-      lists.forEach((list) => {
-        const items = Object.values(list.itemsMap || {});
-        const doneCount = items.filter((i) => i.done).length;
-        const opt = document.createElement('option');
-        opt.value = list.id;
-        opt.textContent = `${list.title} (${doneCount}/${items.length})`;
-        if (list.id === activeListId) opt.selected = true;
-        selectEl.appendChild(opt);
-      });
-    }
-
-    function renderHeaderAndProgress(list) {
+    function render() {
+      const listSelect = document.getElementById('listSelect');
       const titleWrapper = document.getElementById('listTitleWrapper');
       const progressText = document.getElementById('progressText');
       const progressPct = document.getElementById('progressPct');
       const progressFill = document.getElementById('progressFill');
-      const autoBottomCheck = document.getElementById('moveCompletedBottomCheck');
+      const moveBottomCheck = document.getElementById('moveCompletedBottomCheck');
+      const taskListEl = document.getElementById('taskList');
 
-      if (!list) return;
+      if (!listSelect || !taskListEl) return;
 
+      // 1. Menu déroulant des listes
+      listSelect.innerHTML = '';
+      lists.forEach((l) => {
+        const items = Object.values(l.itemsMap || {});
+        const doneCount = items.filter((i) => i.done).length;
+        const opt = document.createElement('option');
+        opt.value = l.id;
+        opt.textContent = `${l.title} (${doneCount}/${items.length})`;
+        listSelect.appendChild(opt);
+      });
+
+      const activeList = getActiveList();
+      if (!activeList) {
+        titleWrapper.innerHTML = '<h2 class="list-title">Aucune liste</h2>';
+        progressText.textContent = '0 / 0 tâche terminée';
+        progressPct.textContent = '0%';
+        progressFill.style.width = '0%';
+        taskListEl.innerHTML = '<li class="empty-msg">Créez votre première liste pour commencer.</li>';
+        return;
+      }
+
+      listSelect.value = activeList.id;
+
+      // 2. Titre de la liste active (cliquable pour renommer)
       titleWrapper.innerHTML = '';
       const h2 = document.createElement('h2');
       h2.className = 'list-title';
-      h2.textContent = list.title;
+      h2.textContent = activeList.title;
       h2.title = 'Cliquer pour renommer la liste';
       h2.addEventListener('click', async () => {
         const newName = await openCustomModal({
           title: 'Renommer la liste',
           showInput: true,
-          defaultValue: list.title,
-          placeholder: 'Nom de la liste...',
+          defaultValue: activeList.title,
+          placeholder: 'Nom de la liste',
           confirmText: 'Enregistrer'
         });
-        if (newName) renameActiveList(newName);
+        if (newName) await renameActiveList(newName);
       });
       titleWrapper.appendChild(h2);
 
-      const items = Object.values(list.itemsMap || {});
-      const total = items.length;
-      const done = items.filter((i) => i.done).length;
-      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      // 3. Barre de progression
+      const allItems = getSortedItems(activeList);
+      const totalCount = allItems.length;
+      const doneCount = allItems.filter((i) => i.done).length;
+      const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
 
-      progressText.textContent = `${done} / ${total} ${total > 1 ? 'tâches terminées' : 'tâche terminée'}`;
+      progressText.textContent = `${doneCount} / ${totalCount} tâche${doneCount > 1 ? 's' : ''} terminée${doneCount > 1 ? 's' : ''}`;
       progressPct.textContent = `${pct}%`;
       progressFill.style.width = `${pct}%`;
-      autoBottomCheck.checked = Boolean(list.autoSort);
-    }
 
-    function renderTasks(list) {
-      const ul = document.getElementById('taskList');
-      if (!ul || !list) return;
-      ul.innerHTML = '';
+      moveBottomCheck.checked = Boolean(activeList.autoSort);
 
-      const orderedItems = getSortedItems(list);
-      const q = searchQuery.trim().toLowerCase();
-
-      const filteredItems = orderedItems.filter((item) => {
+      // 4. Filtrage des tâches
+      const normalizedSearch = searchQuery.trim().toLowerCase();
+      const visibleItems = allItems.filter((item) => {
         if (filterStatus === 'todo' && item.done) return false;
         if (filterStatus === 'done' && !item.done) return false;
         if (filterCategory !== 'all' && item.tag !== filterCategory) return false;
-        if (q && !item.text.toLowerCase().includes(q)) return false;
+        if (normalizedSearch && !item.text.toLowerCase().includes(normalizedSearch)) return false;
         return true;
       });
 
-      if (filteredItems.length === 0) {
-        const empty = document.createElement('li');
-        empty.className = 'empty-msg';
-        empty.textContent = orderedItems.length === 0
+      // 5. Rendu des tâches
+      taskListEl.innerHTML = '';
+      if (visibleItems.length === 0) {
+        const emptyLi = document.createElement('li');
+        emptyLi.className = 'empty-msg';
+        emptyLi.textContent = totalCount === 0
           ? 'Votre liste est vide. Ajoutez une première tâche ci-dessus !'
-          : 'Aucune tâche ne correspond à vos filtres actuels.';
-        ul.appendChild(empty);
+          : 'Aucune tâche ne correspond aux filtres sélectionnés.';
+        taskListEl.appendChild(emptyLi);
         return;
       }
 
-      filteredItems.forEach((item, visibleIndex) => {
+      visibleItems.forEach((item, index) => {
         const li = document.createElement('li');
         li.className = `task-item${item.done ? ' completed' : ''}${recentlyUpdatedIds.has(item.id) ? ' remote-updated' : ''}`;
         li.dataset.id = item.id;
-        li.draggable = editingTaskId !== item.id;
 
         if (editingTaskId === item.id) {
-          const editForm = document.createElement('div');
+          const editForm = document.createElement('form');
           editForm.className = 'inline-edit-form';
 
           const textInput = document.createElement('input');
           textInput.type = 'text';
           textInput.className = 'inline-edit-input';
           textInput.value = item.text;
+          textInput.required = true;
 
           const dtRow = document.createElement('div');
           dtRow.className = 'inline-edit-dt-row';
 
-          const dateField = document.createElement('div');
-          dateField.className = 'datetime-field';
+          const dateWrap = document.createElement('div');
+          dateWrap.className = 'datetime-field';
           const dateInput = document.createElement('input');
           dateInput.type = 'date';
           dateInput.className = 'datetime-input';
           dateInput.value = item.dueDate || '';
-          const clearDate = document.createElement('button');
-          clearDate.type = 'button';
-          clearDate.className = 'btn-clear-dt';
-          clearDate.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-          clearDate.addEventListener('click', () => { dateInput.value = ''; });
-          dateField.appendChild(dateInput);
-          dateField.appendChild(clearDate);
+          const clearDateBtn = document.createElement('button');
+          clearDateBtn.type = 'button';
+          clearDateBtn.className = 'btn-clear-dt';
+          clearDateBtn.innerHTML = '✕';
+          clearDateBtn.title = 'Effacer la date';
+          clearDateBtn.addEventListener('click', () => { dateInput.value = ''; });
+          dateWrap.appendChild(dateInput);
+          dateWrap.appendChild(clearDateBtn);
 
-          const timeField = document.createElement('div');
-          timeField.className = 'datetime-field';
+          const timeWrap = document.createElement('div');
+          timeWrap.className = 'datetime-field';
           const timeInput = document.createElement('input');
           timeInput.type = 'time';
           timeInput.className = 'datetime-input';
           timeInput.value = item.dueTime || '';
-          const clearTime = document.createElement('button');
-          clearTime.type = 'button';
-          clearTime.className = 'btn-clear-dt';
-          clearTime.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-          clearTime.addEventListener('click', () => { timeInput.value = ''; });
-          timeField.appendChild(timeInput);
-          timeField.appendChild(clearTime);
+          const clearTimeBtn = document.createElement('button');
+          clearTimeBtn.type = 'button';
+          clearTimeBtn.className = 'btn-clear-dt';
+          clearTimeBtn.innerHTML = '✕';
+          clearTimeBtn.title = "Effacer l'heure";
+          clearTimeBtn.addEventListener('click', () => { timeInput.value = ''; });
+          timeWrap.appendChild(timeInput);
+          timeWrap.appendChild(clearTimeBtn);
 
-          dtRow.appendChild(dateField);
-          dtRow.appendChild(timeField);
+          dtRow.appendChild(dateWrap);
+          dtRow.appendChild(timeWrap);
 
           const controlsRow = document.createElement('div');
           controlsRow.className = 'inline-edit-controls';
@@ -4091,12 +4093,12 @@
             const opt = document.createElement('option');
             opt.value = t.id;
             opt.textContent = t.label;
-            if (t.id === item.tag) opt.selected = true;
             tagSelect.appendChild(opt);
           });
+          tagSelect.value = userTags.some((t) => t.id === item.tag) ? item.tag : getDefaultTagId();
 
           const saveBtn = document.createElement('button');
-          saveBtn.type = 'button';
+          saveBtn.type = 'submit';
           saveBtn.className = 'btn-inline-save';
           saveBtn.textContent = 'Enregistrer';
 
@@ -4104,25 +4106,18 @@
           cancelBtn.type = 'button';
           cancelBtn.className = 'btn-inline-cancel';
           cancelBtn.textContent = 'Annuler';
-
-          const commitEdit = () => {
-            if (!textInput.value.trim()) {
-              textInput.focus();
-              return;
-            }
-            updateTaskDetails(item.id, textInput.value, tagSelect.value, dateInput.value, timeInput.value);
-          };
-
-          saveBtn.addEventListener('click', commitEdit);
           cancelBtn.addEventListener('click', () => {
             editingTaskId = null;
             render();
           });
+
+          editForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await updateTaskDetails(item.id, textInput.value, tagSelect.value, dateInput.value, timeInput.value);
+          });
+
           textInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              commitEdit();
-            } else if (e.key === 'Escape') {
+            if (e.key === 'Escape') {
               e.preventDefault();
               editingTaskId = null;
               render();
@@ -4137,12 +4132,13 @@
           editForm.appendChild(dtRow);
           editForm.appendChild(controlsRow);
           li.appendChild(editForm);
-          ul.appendChild(li);
+          taskListEl.appendChild(li);
           setTimeout(() => textInput.focus(), 20);
           return;
         }
 
-        // Glisser-déposer
+        // Glisser-déposer pour réorganiser
+        li.draggable = true;
         li.addEventListener('dragstart', (e) => {
           draggedTaskId = item.id;
           li.classList.add('dragging');
@@ -4151,7 +4147,7 @@
         li.addEventListener('dragend', () => {
           draggedTaskId = null;
           li.classList.remove('dragging');
-          ul.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
+          document.querySelectorAll('.task-item.drag-over').forEach((el) => el.classList.remove('drag-over'));
         });
         li.addEventListener('dragover', (e) => {
           e.preventDefault();
@@ -4162,40 +4158,43 @@
         li.addEventListener('dragleave', () => {
           li.classList.remove('drag-over');
         });
-        li.addEventListener('drop', (e) => {
+        li.addEventListener('drop', async (e) => {
           e.preventDefault();
           li.classList.remove('drag-over');
           if (!draggedTaskId || draggedTaskId === item.id) return;
-          const allIds = orderedItems.map((i) => i.id);
-          const fromIdx = allIds.indexOf(draggedTaskId);
-          const toIdx = allIds.indexOf(item.id);
-          if (fromIdx === -1 || toIdx === -1) return;
-          allIds.splice(fromIdx, 1);
-          allIds.splice(toIdx, 0, draggedTaskId);
-          reorderTasks(allIds);
+          const ordered = getSortedItems(activeList).map((i) => i.id);
+          const fromIdx = ordered.indexOf(draggedTaskId);
+          const toIdx = ordered.indexOf(item.id);
+          if (fromIdx < 0 || toIdx < 0) return;
+          ordered.splice(fromIdx, 1);
+          ordered.splice(toIdx, 0, draggedTaskId);
+          await applyNewTasksOrder(ordered);
         });
 
         // Case à cocher
-        const checkLabel = document.createElement('label');
-        checkLabel.className = 'task-checkbox';
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.checked = Boolean(item.done);
-        checkbox.addEventListener('change', () => toggleTaskDone(item.id, checkbox.checked));
+        const checkboxLabel = document.createElement('label');
+        checkboxLabel.className = 'task-checkbox';
+        const checkboxInput = document.createElement('input');
+        checkboxInput.type = 'checkbox';
+        checkboxInput.checked = item.done;
+        checkboxInput.setAttribute('aria-label', `Marquer "${item.text}" comme terminée`);
+        checkboxInput.addEventListener('change', () => {
+          toggleTaskDone(item.id, checkboxInput.checked);
+        });
+        const checkboxBox = document.createElement('span');
+        checkboxBox.className = 'checkbox-box';
+        checkboxBox.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        checkboxLabel.appendChild(checkboxInput);
+        checkboxLabel.appendChild(checkboxBox);
 
-        const checkBoxVisual = document.createElement('span');
-        checkBoxVisual.className = 'checkbox-box';
-        checkBoxVisual.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
-        checkLabel.appendChild(checkbox);
-        checkLabel.appendChild(checkBoxVisual);
-
-        // Corps de la tâche (texte + badges)
+        // Corps de la tâche (texte + badges type & échéance)
         const body = document.createElement('div');
         body.className = 'task-body';
 
         const textSpan = document.createElement('span');
         textSpan.className = 'task-text';
         textSpan.textContent = item.text;
+        textSpan.title = 'Cliquer pour modifier';
         textSpan.addEventListener('click', () => {
           editingTaskId = item.id;
           render();
@@ -4206,10 +4205,10 @@
         badgesRow.className = 'task-badges-row';
 
         const tagObj = getTagById(item.tag);
-        const tagPill = document.createElement('span');
-        tagPill.className = `cat-pill tag-${tagObj.color}`;
-        tagPill.textContent = tagObj.label;
-        badgesRow.appendChild(tagPill);
+        const catPill = document.createElement('span');
+        catPill.className = `cat-pill tag-${tagObj.color}`;
+        catPill.textContent = tagObj.label;
+        badgesRow.appendChild(catPill);
 
         const dueInfo = formatDueBadge(item.dueDate, item.dueTime, item.done);
         if (dueInfo) {
@@ -4232,31 +4231,17 @@
         upBtn.type = 'button';
         upBtn.className = 'btn-move';
         upBtn.title = 'Monter';
-        upBtn.disabled = visibleIndex === 0;
-        upBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>';
-        upBtn.addEventListener('click', () => {
-          const allIds = orderedItems.map((i) => i.id);
-          const idx = allIds.indexOf(item.id);
-          if (idx > 0) {
-            [allIds[idx - 1], allIds[idx]] = [allIds[idx], allIds[idx - 1]];
-            reorderTasks(allIds);
-          }
-        });
+        upBtn.disabled = index === 0;
+        upBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>';
+        upBtn.addEventListener('click', () => moveTaskRelative(item.id, -1));
 
         const downBtn = document.createElement('button');
         downBtn.type = 'button';
         downBtn.className = 'btn-move';
         downBtn.title = 'Descendre';
-        downBtn.disabled = visibleIndex === filteredItems.length - 1;
-        downBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
-        downBtn.addEventListener('click', () => {
-          const allIds = orderedItems.map((i) => i.id);
-          const idx = allIds.indexOf(item.id);
-          if (idx !== -1 && idx < allIds.length - 1) {
-            [allIds[idx], allIds[idx + 1]] = [allIds[idx + 1], allIds[idx]];
-            reorderTasks(allIds);
-          }
-        });
+        downBtn.disabled = index === visibleItems.length - 1;
+        downBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+        downBtn.addEventListener('click', () => moveTaskRelative(item.id, 1));
 
         reorderCol.appendChild(upBtn);
         reorderCol.appendChild(downBtn);
@@ -4275,95 +4260,332 @@
         delBtn.type = 'button';
         delBtn.className = 'btn-task-icon delete';
         delBtn.title = 'Supprimer la tâche';
-        delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+        delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
         delBtn.addEventListener('click', () => deleteTask(item.id));
 
         controls.appendChild(reorderCol);
         controls.appendChild(editBtn);
         controls.appendChild(delBtn);
 
-        li.appendChild(checkLabel);
+        li.appendChild(checkboxLabel);
         li.appendChild(body);
         li.appendChild(controls);
-        ul.appendChild(li);
+        taskListEl.appendChild(li);
       });
-    }
-
-    function render() {
-      const list = getActiveList();
-      renderListSelect();
-      renderHeaderAndProgress(list);
-      renderTasks(list);
     }
     // =========================================================================
     // FIN BLOC JS : RENDU DE L'INTERFACE UTILISATEUR
     // =========================================================================
 
     // =========================================================================
-    // DÉBUT BLOC JS : MISE À JOUR FORCÉE PWA & ÉCOUTEURS D'ÉVÉNEMENTS
+    // DÉBUT BLOC JS : MIGRATION LOCALE, EXPORT / IMPORT JSON & TEXTE
     // =========================================================================
-    async function forceAppUpdate() {
-      showToast('Actualisation vers la dernière version...');
-      try {
-        if ('serviceWorker' in navigator) {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          for (const reg of regs) {
-            await reg.unregister();
+    function detectLegacyLocalLists() {
+      const found = [];
+      for (const key of LEGACY_LOCAL_KEYS) {
+        try {
+          const raw = SafeStorage.getItem(key);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.lists)) {
+            parsed.lists.forEach((l) => {
+              if (l && l.title) found.push(l);
+            });
           }
-        }
-        if ('caches' in window) {
-          const cacheNames = await caches.keys();
-          await Promise.all(cacheNames.map((name) => caches.delete(name)));
-        }
-      } catch (e) {
-        console.warn('Nettoyage cache PWA :', e);
+        } catch (e) {}
       }
-      const url = new URL(window.location.href);
-      url.searchParams.set('v', String(Date.now()));
-      window.location.replace(url.toString());
+      return found;
     }
 
-    function copyTextToClipboard(text) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
+    async function migrateLegacyListsToCloud() {
+      if (!currentUser || isLocalMode) return;
+      const legacy = detectLegacyLocalLists();
+      if (legacy.length === 0) {
+        document.getElementById('migrationBanner').classList.add('hidden');
+        return;
+      }
+
       try {
-        document.execCommand('copy');
-        showToast('Liste copiée dans le presse-papiers !');
-      } catch (e) {
-        showToast('Impossible de copier automatiquement.');
+        const batch = writeBatch(db);
+        legacy.forEach((l, idx) => {
+          const newId = uid('list');
+          batch.set(doc(db, 'users', currentUser.uid, 'lists', newId), {
+            title: String(l.title || 'Liste importée'),
+            autoSort: Boolean(l.autoSort),
+            createdAtMs: Date.now() + idx,
+            itemsMap: normalizeItemsMap(l),
+            updatedAt: serverTimestamp()
+          });
+        });
+        await batch.commit();
+        LEGACY_LOCAL_KEYS.forEach((k) => SafeStorage.removeItem(k));
+        document.getElementById('migrationBanner').classList.add('hidden');
+        showToast(`${legacy.length} liste(s) importée(s) dans votre compte !`);
+      } catch (err) {
+        showToast(`Erreur migration : ${translateFirebaseError(err)}`);
       }
-      ta.remove();
     }
 
-    function initAppHandlers() {
-      document.getElementById('themeToggleBtn').addEventListener('click', () => {
-        const current = document.documentElement.getAttribute('data-theme');
-        applyTheme(current === 'dark' ? 'light' : 'dark');
+    function copyActiveListAsText() {
+      const list = getActiveList();
+      if (!list) return;
+      const items = getSortedItems(list);
+      const lines = [`📋 ${list.title}`, ''];
+      items.forEach((it) => {
+        const mark = it.done ? '☑' : '☐';
+        const tag = getTagById(it.tag).label;
+        const due = (it.dueDate || it.dueTime) ? ` [${[it.dueDate, it.dueTime].filter(Boolean).join(' ')}]` : '';
+        lines.push(`${mark} ${it.text} (${tag})${due}`);
+      });
+      const fullText = lines.join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullText)
+          .then(() => showToast('Liste copiée dans le presse-papiers !'))
+          .catch(() => showToast('Impossible de copier automatiquement.'));
+      } else {
+        showToast('Copie non supportée sur ce navigateur.');
+      }
+    }
+
+    function exportAllAsJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        tags: userTags,
+        lists
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `checklist-sauvegarde-${getTodayDateStr()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Export JSON téléchargé.');
+    }
+
+    async function importFromJsonFile(file) {
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        if (!parsed || !Array.isArray(parsed.lists) || parsed.lists.length === 0) {
+          showToast('Fichier JSON invalide ou vide.');
+          return;
+        }
+
+        if (Array.isArray(parsed.tags) && parsed.tags.length > 0) {
+          userTags = normalizeTagsArray(parsed.tags);
+          await persistUserTags();
+        }
+
+        if (!currentUser || isLocalMode) {
+          parsed.lists.forEach((l, idx) => {
+            lists.push({
+              id: uid('list'),
+              title: String(l.title || 'Liste importée'),
+              autoSort: Boolean(l.autoSort),
+              createdAtMs: Date.now() + idx,
+              itemsMap: normalizeItemsMap(l)
+            });
+          });
+          activeListId = lists[lists.length - 1].id;
+          saveLocalOfflineState();
+          render();
+          showToast(`${parsed.lists.length} liste(s) importée(s) !`);
+          return;
+        }
+
+        const batch = writeBatch(db);
+        let lastCreatedId = null;
+        parsed.lists.forEach((l, idx) => {
+          const newId = uid('list');
+          lastCreatedId = newId;
+          batch.set(doc(db, 'users', currentUser.uid, 'lists', newId), {
+            title: String(l.title || 'Liste importée'),
+            autoSort: Boolean(l.autoSort),
+            createdAtMs: Date.now() + idx,
+            itemsMap: normalizeItemsMap(l),
+            updatedAt: serverTimestamp()
+          });
+        });
+        await batch.commit();
+        if (lastCreatedId) activeListId = lastCreatedId;
+        showToast(`${parsed.lists.length} liste(s) importée(s) dans le cloud !`);
+      } catch (err) {
+        showToast('Impossible de lire ce fichier JSON.');
+      }
+    }
+    // =========================================================================
+    // FIN BLOC JS : MIGRATION LOCALE, EXPORT / IMPORT JSON & TEXTE
+    // =========================================================================
+
+    // =========================================================================
+    // DÉBUT BLOC JS : AUTHENTIFICATION & GESTION DES ÉCRANS
+    // =========================================================================
+    function showScreen(screenName) {
+      document.getElementById('loaderScreen').classList.toggle('hidden', screenName !== 'loader');
+      document.getElementById('authScreen').classList.toggle('hidden', screenName !== 'auth');
+      document.getElementById('appScreen').classList.toggle('hidden', screenName !== 'app');
+    }
+
+    function setAuthFeedback(msg, isError = true) {
+      const box = document.getElementById('authFeedback');
+      if (!msg) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.textContent = msg;
+      box.className = `auth-feedback ${isError ? 'error' : 'success'}`;
+      box.classList.remove('hidden');
+    }
+
+    function enterLocalMode() {
+      isLocalMode = true;
+      currentUser = null;
+      if (unsubscribeLists) {
+        unsubscribeLists();
+        unsubscribeLists = null;
+      }
+      document.getElementById('userEmailDisplay').textContent = 'Mode local hors-ligne';
+      setSyncBadge('offline', 'Local');
+      loadLocalTags();
+      populateTagSelects();
+      loadLocalOfflineState();
+      showScreen('app');
+      render();
+      updateNotifHeaderIndicator();
+      syncRemindersToIndexedDB();
+    }
+
+    function initAuthHandlers() {
+      const tabLogin = document.getElementById('tabLoginBtn');
+      const tabRegister = document.getElementById('tabRegisterBtn');
+      const authForm = document.getElementById('authForm');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      const forgotRow = document.getElementById('forgotRow');
+      const pwdInput = document.getElementById('authPasswordInput');
+      const togglePwdBtn = document.getElementById('togglePwdBtn');
+      const forgotBtn = document.getElementById('forgotPasswordBtn');
+      const localModeBtn = document.getElementById('localModeBtn');
+
+      tabLogin.addEventListener('click', () => {
+        authMode = 'login';
+        tabLogin.classList.add('active');
+        tabRegister.classList.remove('active');
+        submitBtn.textContent = 'Se connecter';
+        forgotRow.classList.remove('hidden');
+        setAuthFeedback('');
       });
 
-      document.getElementById('forceUpdateBtn').addEventListener('click', forceAppUpdate);
+      tabRegister.addEventListener('click', () => {
+        authMode = 'register';
+        tabRegister.classList.add('active');
+        tabLogin.classList.remove('active');
+        submitBtn.textContent = 'Créer mon compte';
+        forgotRow.classList.add('hidden');
+        setAuthFeedback('');
+      });
 
-      document.getElementById('logoutBtn').addEventListener('click', async () => {
-        if (isLocalMode) {
-          isLocalMode = false;
-          document.getElementById('appScreen').classList.add('hidden');
-          document.getElementById('authScreen').classList.remove('hidden');
+      togglePwdBtn.addEventListener('click', () => {
+        pwdInput.type = pwdInput.type === 'password' ? 'text' : 'password';
+      });
+
+      forgotBtn.addEventListener('click', async () => {
+        const email = document.getElementById('authEmailInput').value.trim();
+        if (!email) {
+          setAuthFeedback('Saisissez votre adresse e-mail ci-dessus pour réinitialiser le mot de passe.', true);
           return;
         }
         try {
-          stopRealtimeSync();
+          await sendPasswordResetEmail(auth, email);
+          setAuthFeedback('Un e-mail de réinitialisation vient d’être envoyé.', false);
+        } catch (err) {
+          setAuthFeedback(translateFirebaseError(err), true);
+        }
+      });
+
+      authForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('authEmailInput').value.trim();
+        const password = pwdInput.value;
+        if (!email || !password) return;
+
+        submitBtn.disabled = true;
+        setAuthFeedback('');
+
+        try {
+          if (authMode === 'login') {
+            await signInWithEmailAndPassword(auth, email, password);
+          } else {
+            await createUserWithEmailAndPassword(auth, email, password);
+          }
+        } catch (err) {
+          setAuthFeedback(translateFirebaseError(err), true);
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+
+      localModeBtn.addEventListener('click', () => {
+        enterLocalMode();
+      });
+    }
+    // =========================================================================
+    // FIN BLOC JS : AUTHENTIFICATION & GESTION DES ÉCRANS
+    // =========================================================================
+
+    // =========================================================================
+    // DÉBUT BLOC JS : ÉCOUTEURS D'ÉVÉNEMENTS DE L'APPLICATION
+    // =========================================================================
+    function initAppHandlers() {
+      // Thème clair / sombre
+      const toggleTheme = () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+      };
+      document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+      document.getElementById('authThemeBtn').addEventListener('click', toggleTheme);
+
+      // Déconnexion / retour à l'écran de connexion
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        if (isLocalMode) {
+          isLocalMode = false;
+          showScreen('auth');
+          return;
+        }
+        try {
           await signOut(auth);
-          showToast('Vous êtes déconnecté.');
         } catch (err) {
           showToast(`Erreur déconnexion : ${translateFirebaseError(err)}`);
         }
       });
 
-      // Sélecteur de liste & actions de liste
+      // Bouton Actualiser (purge le cache Service Worker et recharge la dernière version)
+      document.getElementById('forceUpdateBtn').addEventListener('click', async () => {
+        showToast('Mise à jour en cours...');
+        try {
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map((k) => caches.delete(k)));
+          }
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map((r) => r.update()));
+          }
+        } catch (e) {}
+        const baseUrl = window.location.href.split('?')[0];
+        window.location.replace(`${baseUrl}?v=${Date.now()}`);
+      });
+
+      // Migration des anciennes listes locales
+      document.getElementById('migrateLocalBtn').addEventListener('click', migrateLegacyListsToCloud);
+      document.getElementById('dismissMigrateBtn').addEventListener('click', () => {
+        document.getElementById('migrationBanner').classList.add('hidden');
+      });
+
+      // Sélection et gestion des listes
       document.getElementById('listSelect').addEventListener('change', (e) => {
         activeListId = e.target.value;
         editingTaskId = null;
@@ -4371,70 +4593,77 @@
       });
 
       document.getElementById('newListBtn').addEventListener('click', async () => {
-        const name = await openCustomModal({
+        const title = await openCustomModal({
           title: 'Nouvelle liste',
-          desc: 'Donnez un nom à votre nouvelle liste de tâches.',
           showInput: true,
-          placeholder: 'Ex. : Courses, Valise vacances...',
+          placeholder: 'Ex. : Courses, Vacances, Travail...',
           confirmText: 'Créer'
         });
-        if (name) createNewList(name);
+        if (title) await createNewList(title);
       });
 
       document.getElementById('renameListBtn').addEventListener('click', async () => {
-        const list = getActiveList();
-        if (!list) return;
-        const name = await openCustomModal({
+        const active = getActiveList();
+        if (!active) return;
+        const title = await openCustomModal({
           title: 'Renommer la liste',
           showInput: true,
-          defaultValue: list.title,
-          placeholder: 'Nouveau nom...',
+          defaultValue: active.title,
+          placeholder: 'Nom de la liste',
           confirmText: 'Enregistrer'
         });
-        if (name) renameActiveList(name);
+        if (title) await renameActiveList(title);
       });
 
       document.getElementById('duplicateListBtn').addEventListener('click', duplicateActiveList);
       document.getElementById('deleteListBtn').addEventListener('click', deleteActiveList);
 
-      // Ajout de tâche + date/heure
+      // Ajout de tâche & boutons d'effacement date/heure
       const newDateInput = document.getElementById('newTaskDate');
       const newTimeInput = document.getElementById('newTaskTime');
-      const clearNewDateBtn = document.getElementById('clearNewDateBtn');
-      const clearNewTimeBtn = document.getElementById('clearNewTimeBtn');
+      const clearDateBtn = document.getElementById('clearNewDateBtn');
+      const clearTimeBtn = document.getElementById('clearNewTimeBtn');
 
-      newDateInput.addEventListener('change', () => {
-        clearNewDateBtn.classList.toggle('hidden', !newDateInput.value);
-      });
-      newTimeInput.addEventListener('change', () => {
-        clearNewTimeBtn.classList.toggle('hidden', !newTimeInput.value);
-      });
-      clearNewDateBtn.addEventListener('click', () => {
+      const syncClearDtButtons = () => {
+        clearDateBtn.classList.toggle('hidden', !newDateInput.value);
+        clearTimeBtn.classList.toggle('hidden', !newTimeInput.value);
+      };
+
+      newDateInput.addEventListener('change', syncClearDtButtons);
+      newTimeInput.addEventListener('change', syncClearDtButtons);
+
+      clearDateBtn.addEventListener('click', () => {
         newDateInput.value = '';
-        clearNewDateBtn.classList.add('hidden');
-      });
-      clearNewTimeBtn.addEventListener('click', () => {
-        newTimeInput.value = '';
-        clearNewTimeBtn.classList.add('hidden');
+        syncClearDtButtons();
       });
 
-      document.getElementById('addTaskForm').addEventListener('submit', (e) => {
+      clearTimeBtn.addEventListener('click', () => {
+        newTimeInput.value = '';
+        syncClearDtButtons();
+      });
+
+      document.getElementById('addTaskForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         const input = document.getElementById('newTaskInput');
         const catSelect = document.getElementById('newTaskCategory');
         const text = input.value.trim();
         if (!text) return;
 
-        addTaskToActiveList(text, catSelect.value, newDateInput.value, newTimeInput.value);
+        const chosenTag = catSelect.value || getDefaultTagId();
+        const chosenDate = newDateInput.value;
+        const chosenTime = newTimeInput.value;
+
         input.value = '';
         newDateInput.value = '';
         newTimeInput.value = '';
-        clearNewDateBtn.classList.add('hidden');
-        clearNewTimeBtn.classList.add('hidden');
+        syncClearDtButtons();
+        catSelect.value = getDefaultTagId();
+
+        await addTaskToActiveList(text, chosenTag, chosenDate, chosenTime);
         input.focus();
       });
 
-      // Filtres & recherche
+      // Filtres
       document.querySelectorAll('.segment-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           document.querySelectorAll('.segment-btn').forEach((b) => b.classList.remove('active'));
@@ -4455,133 +4684,94 @@
       });
 
       document.getElementById('moveCompletedBottomCheck').addEventListener('change', (e) => {
-        toggleAutoSort(e.target.checked);
+        toggleAutoSortForActiveList(e.target.checked);
       });
 
-      // Actions groupées & Export
+      // Actions groupées & Export / Import
       document.getElementById('checkAllBtn').addEventListener('click', () => setAllTasksDone(true));
       document.getElementById('uncheckAllBtn').addEventListener('click', () => setAllTasksDone(false));
       document.getElementById('deleteCompletedBtn').addEventListener('click', deleteCompletedTasks);
+      document.getElementById('copyTextBtn').addEventListener('click', copyActiveListAsText);
+      document.getElementById('exportJsonBtn').addEventListener('click', exportAllAsJson);
 
-      document.getElementById('copyTextBtn').addEventListener('click', () => {
-        const list = getActiveList();
-        if (!list) return;
-        const items = getSortedItems(list);
-        const lines = [`=== ${list.title} ===`, ''];
-        items.forEach((it) => {
-          const tag = getTagById(it.tag);
-          const due = it.dueDate || it.dueTime ? ` (${[it.dueDate, it.dueTime].filter(Boolean).join(' ')})` : '';
-          lines.push(`${it.done ? '[x]' : '[ ]'} ${it.text} [${tag.label}]${due}`);
-        });
-        copyTextToClipboard(lines.join('\n'));
-      });
-
-      document.getElementById('exportJsonBtn').addEventListener('click', () => {
-        const payload = JSON.stringify({
-          exportedAt: new Date().toISOString(),
-          tags: userTags,
-          lists
-        }, null, 2);
-        const blob = new Blob([payload], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `checklist-backup-${getTodayDateStr()}.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        showToast('Sauvegarde JSON téléchargée.');
-      });
-
+      const importFileInput = document.getElementById('importFileInput');
       document.getElementById('importJsonBtn').addEventListener('click', () => {
-        document.getElementById('importFileInput').click();
+        importFileInput.value = '';
+        importFileInput.click();
       });
-
-      document.getElementById('importFileInput').addEventListener('change', async (e) => {
+      importFileInput.addEventListener('change', (e) => {
         const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        try {
-          const text = await file.text();
-          const parsed = JSON.parse(text);
-          const importedLists = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.lists) ? parsed.lists : null);
-          if (!importedLists || importedLists.length === 0) {
-            showToast('Fichier JSON invalide ou vide.');
-            return;
-          }
-          if (parsed && Array.isArray(parsed.tags)) {
-            userTags = normalizeTagsArray(parsed.tags);
-            await persistUserTags();
-          }
-          for (const l of importedLists) {
-            await createNewList(l.title || 'Liste importée', normalizeItemsMap(l));
-          }
-          showToast(`${importedLists.length} liste(s) importée(s) avec succès !`);
-        } catch (err) {
-          showToast('Erreur lors de la lecture du fichier JSON.');
-        } finally {
-          e.target.value = '';
-        }
+        if (file) importFromJsonFile(file);
       });
 
-      // Modale Gestion des Types
+      // Modale de gestion des types
+      const tagsModal = document.getElementById('tagsManagerModal');
       const openTagsModal = () => {
         editingTagId = null;
         document.getElementById('tagsSyncFeedback').classList.add('hidden');
         renderTagsManager();
-        document.getElementById('tagsManagerModal').classList.add('open');
+        tagsModal.classList.add('open');
       };
       const closeTagsModal = () => {
         editingTagId = null;
-        document.getElementById('tagsManagerModal').classList.remove('open');
+        tagsModal.classList.remove('open');
       };
 
       document.getElementById('manageTagsBtn').addEventListener('click', openTagsModal);
       document.getElementById('footerManageTagsBtn').addEventListener('click', openTagsModal);
       document.getElementById('closeTagsModalX').addEventListener('click', closeTagsModal);
       document.getElementById('closeTagsModalBtn').addEventListener('click', closeTagsModal);
-      document.getElementById('tagsManagerModal').addEventListener('click', (e) => {
-        if (e.target.id === 'tagsManagerModal') closeTagsModal();
+      tagsModal.addEventListener('click', (e) => {
+        if (e.target === tagsModal) closeTagsModal();
       });
 
       document.getElementById('createTagForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const input = document.getElementById('newTagLabelInput');
-        const label = input.value.trim();
+        const labelInput = document.getElementById('newTagLabelInput');
+        const label = labelInput.value.trim();
         if (!label) return;
+
         const newTag = {
           id: uid('tag'),
           label: label.slice(0, 28),
           color: newTagSelectedColor,
-          isDefault: false
+          isDefault: userTags.length === 0
         };
         userTags.push(newTag);
-        input.value = '';
+        labelInput.value = '';
         renderTagsManager();
         await persistUserTags();
         showToast(`Type « ${newTag.label} » créé.`);
       });
 
-      // Modale Notifications & Rappels
+      // Modale & bannière des notifications
+      const notifModal = document.getElementById('notifModal');
       const openNotifModal = () => {
         refreshNotifModalUI();
-        document.getElementById('notifModal').classList.add('open');
+        notifModal.classList.add('open');
       };
       const closeNotifModal = () => {
-        document.getElementById('notifModal').classList.remove('open');
+        notifModal.classList.remove('open');
       };
 
       document.getElementById('notifToggleBtn').addEventListener('click', openNotifModal);
       document.getElementById('closeNotifModalX').addEventListener('click', closeNotifModal);
       document.getElementById('closeNotifModalBtn').addEventListener('click', closeNotifModal);
-      document.getElementById('notifModal').addEventListener('click', (e) => {
-        if (e.target.id === 'notifModal') closeNotifModal();
+      notifModal.addEventListener('click', (e) => {
+        if (e.target === notifModal) closeNotifModal();
+      });
+
+      document.getElementById('enableNotifBannerBtn').addEventListener('click', requestNotificationPermissionFromUser);
+      document.getElementById('dismissNotifBannerBtn').addEventListener('click', () => {
+        notifPrefs.bannerDismissed = true;
+        saveNotifPrefs();
+        document.getElementById('notifPermissionBanner').classList.add('hidden');
       });
 
       document.getElementById('notifEnabledCheck').addEventListener('change', async (e) => {
         if (e.target.checked) {
           const ok = await requestNotificationPermissionFromUser();
-          e.target.checked = ok;
+          if (!ok) e.target.checked = false;
         } else {
           notifPrefs.enabled = false;
           saveNotifPrefs();
@@ -4594,216 +4784,80 @@
         if (e.target.value) {
           notifPrefs.defaultHour = e.target.value;
           saveNotifPrefs();
+          showToast(`Heure par défaut enregistrée (${e.target.value}).`);
         }
+      });
+
+      document.getElementById('registerPushBtn').addEventListener('click', () => {
+        const vapidVal = document.getElementById('fcmVapidInput').value;
+        registerBackgroundWebPush(vapidVal);
       });
 
       document.getElementById('testNotifBtn').addEventListener('click', async () => {
         await requestNotificationPermissionFromUser();
-        await dispatchSystemNotification(
-          'Test · Ma Checklist',
-          'Vos notifications de rappel fonctionnent parfaitement !',
-          'checklist-test-notif'
-        );
+        await dispatchSystemNotification('Test · Ma Checklist', 'Vos notifications de rappel fonctionnent parfaitement !', 'test-notif');
       });
 
-      document.getElementById('registerPushBtn').addEventListener('click', async () => {
-        const val = document.getElementById('fcmVapidInput').value;
-        await registerBackgroundWebPush(val);
+      // Surveillance réseau en direct
+      window.addEventListener('online', () => {
+        if (currentUser && !isLocalMode) setSyncBadge('live', 'En direct');
       });
-
-      // Bandeaux Migration & Notifications
-      document.getElementById('migrateLocalBtn').addEventListener('click', migrateLegacyListsToCloud);
-      document.getElementById('dismissMigrateBtn').addEventListener('click', () => {
-        document.getElementById('migrationBanner').classList.add('hidden');
-      });
-
-      document.getElementById('enableNotifBannerBtn').addEventListener('click', requestNotificationPermissionFromUser);
-      document.getElementById('dismissNotifBannerBtn').addEventListener('click', () => {
-        notifPrefs.bannerDismissed = true;
-        saveNotifPrefs();
-        document.getElementById('notifPermissionBanner').classList.add('hidden');
+      window.addEventListener('offline', () => {
+        setSyncBadge('offline', 'Hors-ligne');
       });
     }
-
-    function initAuthHandlers() {
-      const tabLoginBtn = document.getElementById('tabLoginBtn');
-      const tabRegisterBtn = document.getElementById('tabRegisterBtn');
-      const forgotRow = document.getElementById('forgotRow');
-      const submitBtn = document.getElementById('authSubmitBtn');
-      const feedbackEl = document.getElementById('authFeedback');
-      const pwdInput = document.getElementById('authPasswordInput');
-
-      document.getElementById('authThemeBtn').addEventListener('click', () => {
-        const current = document.documentElement.getAttribute('data-theme');
-        applyTheme(current === 'dark' ? 'light' : 'dark');
-      });
-
-      const switchAuthMode = (mode) => {
-        authMode = mode;
-        feedbackEl.classList.add('hidden');
-        if (mode === 'login') {
-          tabLoginBtn.classList.add('active');
-          tabRegisterBtn.classList.remove('active');
-          forgotRow.classList.remove('hidden');
-          submitBtn.textContent = 'Se connecter';
-          pwdInput.setAttribute('autocomplete', 'current-password');
-        } else {
-          tabRegisterBtn.classList.add('active');
-          tabLoginBtn.classList.remove('active');
-          forgotRow.classList.add('hidden');
-          submitBtn.textContent = 'Créer mon compte';
-          pwdInput.setAttribute('autocomplete', 'new-password');
-        }
-      };
-
-      tabLoginBtn.addEventListener('click', () => switchAuthMode('login'));
-      tabRegisterBtn.addEventListener('click', () => switchAuthMode('register'));
-
-      document.getElementById('togglePwdBtn').addEventListener('click', () => {
-        pwdInput.type = pwdInput.type === 'password' ? 'text' : 'password';
-      });
-
-      document.getElementById('forgotPasswordBtn').addEventListener('click', async () => {
-        const email = document.getElementById('authEmailInput').value.trim();
-        if (!email) {
-          feedbackEl.textContent = 'Saisissez d’abord votre adresse e-mail ci-dessus.';
-          feedbackEl.className = 'auth-feedback error';
-          feedbackEl.classList.remove('hidden');
-          return;
-        }
-        try {
-          await sendPasswordResetEmail(auth, email);
-          feedbackEl.textContent = 'Un e-mail de réinitialisation vient de vous être envoyé.';
-          feedbackEl.className = 'auth-feedback success';
-          feedbackEl.classList.remove('hidden');
-        } catch (err) {
-          feedbackEl.textContent = translateFirebaseError(err);
-          feedbackEl.className = 'auth-feedback error';
-          feedbackEl.classList.remove('hidden');
-        }
-      });
-
-      document.getElementById('authForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const email = document.getElementById('authEmailInput').value.trim();
-        const password = pwdInput.value;
-        if (!email || !password) return;
-
-        submitBtn.disabled = true;
-        feedbackEl.classList.add('hidden');
-
-        try {
-          if (authMode === 'login') {
-            await signInWithEmailAndPassword(auth, email, password);
-          } else {
-            await createUserWithEmailAndPassword(auth, email, password);
-          }
-        } catch (err) {
-          feedbackEl.textContent = translateFirebaseError(err);
-          feedbackEl.className = 'auth-feedback error';
-          feedbackEl.classList.remove('hidden');
-        } finally {
-          submitBtn.disabled = false;
-        }
-      });
-
-      document.getElementById('localModeBtn').addEventListener('click', () => {
-        isLocalMode = true;
-        currentUser = null;
-        stopRealtimeSync();
-        loadLocalOfflineState();
-        populateTagSelects();
-        document.getElementById('userEmailDisplay').textContent = 'Mode local hors-ligne';
-        setSyncBadge('offline', 'Local');
-        document.getElementById('migrationBanner').classList.add('hidden');
-        document.getElementById('authScreen').classList.add('hidden');
-        document.getElementById('appScreen').classList.remove('hidden');
-        render();
-        syncRemindersToIndexedDB();
-        checkDueTaskNotifications();
-      });
-    }
+    // =========================================================================
+    // FIN BLOC JS : ÉCOUTEURS D'ÉVÉNEMENTS DE L'APPLICATION
+    // =========================================================================
 
     // =========================================================================
-    // DÉBUT BLOC JS : DÉMARRAGE DE L'APPLICATION
+    // DÉBUT BLOC JS : DÉMARRAGE DE L'APPLICATION & SERVICE WORKER PWA
     // =========================================================================
     applyTheme(SafeStorage.getItem(THEME_KEY) || 'dark');
     loadLocalTags();
     loadNotifPrefs();
     populateTagSelects();
-    updateNotifHeaderIndicator();
     initAuthHandlers();
     initAppHandlers();
 
-    if (dueCheckIntervalId) clearInterval(dueCheckIntervalId);
-    dueCheckIntervalId = setInterval(() => {
-      checkDueTaskNotifications();
-    }, 20000);
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') {
-        checkDueTaskNotifications();
-      }
-    });
-
-    window.addEventListener('online', () => {
-      if (currentUser && !isLocalMode) setSyncBadge('live', 'En direct');
-    });
-    window.addEventListener('offline', () => {
-      setSyncBadge('offline', 'Hors-ligne');
-    });
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch((err) => {
+        console.warn('Enregistrement Service Worker ignoré :', err);
+      });
+    }
 
     onAuthStateChanged(auth, (user) => {
-      document.getElementById('loaderScreen').classList.add('hidden');
+      if (dueCheckIntervalId) {
+        clearInterval(dueCheckIntervalId);
+        dueCheckIntervalId = null;
+      }
 
       if (user) {
         currentUser = user;
         isLocalMode = false;
         document.getElementById('userEmailDisplay').textContent = user.email || 'Compte connecté';
-        document.getElementById('authScreen').classList.add('hidden');
-        document.getElementById('appScreen').classList.remove('hidden');
+        showScreen('app');
 
-        const legacy = detectLegacyLocalLists();
-        if (legacy) {
-          document.getElementById('migrationBanner').classList.remove('hidden');
-        } else {
-          document.getElementById('migrationBanner').classList.add('hidden');
-        }
+        const legacyLists = detectLegacyLocalLists();
+        document.getElementById('migrationBanner').classList.toggle('hidden', legacyLists.length === 0);
 
-        startRealtimeSync(user);
+        updateNotifHeaderIndicator();
+        startFirestoreListsSync(user);
+        dueCheckIntervalId = setInterval(checkDueTaskNotifications, 15000);
       } else {
         currentUser = null;
+        if (unsubscribeLists) {
+          unsubscribeLists();
+          unsubscribeLists = null;
+        }
         if (!isLocalMode) {
-          stopRealtimeSync();
-          document.getElementById('appScreen').classList.add('hidden');
-          document.getElementById('authScreen').classList.remove('hidden');
+          showScreen('auth');
         }
       }
     });
     // =========================================================================
-    // FIN BLOC JS : DÉMARRAGE DE L'APPLICATION
+    // FIN BLOC JS : DÉMARRAGE DE L'APPLICATION & SERVICE WORKER PWA
     // =========================================================================
-  </script>
-
-  <!-- Enregistrement du Service Worker PWA si hébergé en HTTPS -->
-  <script>
-    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
-      window.addEventListener('load', async () => {
-        try {
-          const reg = await navigator.serviceWorker.register('./sw.js');
-          if ('periodicSync' in reg) {
-            try {
-              const status = await navigator.permissions.query({ name: 'periodic-background-sync' });
-              if (status.state === 'granted') {
-                await reg.periodicSync.register('checklist-due-check', {
-                  minInterval: 15 * 60 * 1000
-                });
-              }
-            } catch (e) {}
-          }
-        } catch (err) {}
-      });
-    }
   </script>
 </body>
 </html>
