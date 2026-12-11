@@ -2034,6 +2034,9 @@
     async function forceAppUpdate() {
       showToast('Mise à jour vers la dernière version...');
       try {
+        if (currentUser) {
+          SafeStorage.removeItem(getUserTagsBackupKey(currentUser.uid));
+        }
         if ('serviceWorker' in navigator) {
           const registrations = await navigator.serviceWorker.getRegistrations();
           await Promise.all(registrations.map(reg => reg.unregister()));
@@ -2561,7 +2564,7 @@
       }
       populateTagSelects();
 
-      unsubscribeTags = onSnapshot(getUserTagsDoc(user.uid), (docSnap) => {
+      unsubscribeTags = onSnapshot(getUserTagsDoc(user.uid), { includeMetadataChanges: true }, (docSnap) => {
         if (docSnap.exists()) {
           const data = docSnap.data();
           if (Array.isArray(data.tags) && data.tags.length > 0) {
@@ -2754,10 +2757,12 @@
             userTags = userTags.filter(t => t.id !== tag.id);
             const fallbackId = userTags[0].id;
             populateTagSelects();
-            await reassignDeletedTagInLists(tag.id, fallbackId);
             render();
             renderTagsManagerList();
-            await persistUserTags();
+            await Promise.all([
+              persistUserTags(),
+              reassignDeletedTagInLists(tag.id, fallbackId)
+            ]);
             showToast(`Type « ${tag.label} » supprimé.`);
           });
 
@@ -3813,6 +3818,28 @@
         navigator.serviceWorker
           .register('./sw.js')
           .then((reg) => console.log('Service Worker enregistré :', reg.scope))
+          .catch((err) => console.warn('Service Worker non actif :', err));
+      });
+    }
+  </script>
+  <!-- ===================================================================== -->
+  <!-- FIN BLOC SERVICE WORKER PWA                                           -->
+  <!-- ===================================================================== -->
+  <!-- DÉBUT BLOC SERVICE WORKER PWA (Enregistrement & mise à jour auto)     -->
+  <!-- ===================================================================== -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker
+          .register('./sw.js')
+          .then((reg) => {
+            reg.update().catch(() => {});
+            document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'visible') {
+                reg.update().catch(() => {});
+              }
+            });
+          })
           .catch((err) => console.warn('Service Worker non actif :', err));
       });
     }
