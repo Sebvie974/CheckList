@@ -2065,6 +2065,17 @@
         </div>
       </div>
 
+      <div class="notif-setting-card">
+        <div class="notif-setting-row" style="flex-direction: column; align-items: stretch; gap: 6px;">
+          <label for="fcmVapidInput">Web Push appli fermée (Clé VAPID Firebase, facultatif)</label>
+          <div style="display: flex; gap: 6px;">
+            <input type="text" id="fcmVapidInput" class="tag-create-input" placeholder="Clé publique Web Push (BEl62...)" autocomplete="off">
+            <button type="button" id="registerPushBtn" class="btn-modal-confirm" style="white-space: nowrap;">Activer</button>
+          </div>
+          <span id="pushTokenStatus" style="font-size: 0.76rem; color: var(--text-secondary); font-weight: 500;"></span>
+        </div>
+      </div>
+
       <div class="modal-footer" style="justify-content: space-between;">
         <button type="button" id="testNotifBtn" class="btn-pill-action">Tester une notification</button>
         <button type="button" id="closeNotifModalBtn" class="btn-modal-confirm">Fermer</button>
@@ -2206,65 +2217,71 @@
     const LOCAL_OFFLINE_KEY = 'checklist_local_mode_state_v1';
     const LOCAL_TAGS_KEY = 'checklist_local_tags_v1';
     const NOTIF_PREFS_KEY = 'checklist_notif_prefs_v1';
+    const FCM_VAPID_KEY_STORAGE = 'checklist_fcm_vapid_v1';
+    const DEVICE_ID_STORAGE = 'checklist_device_id_v1';
     const THEME_KEY = 'checklist_pwa_theme_v1';
-    // ID valide sans double underscore (Firestore interdit les IDs de type __...__)
     const USER_TAGS_DOC_ID = 'system_user_tags';
 
-    const TAG_COLORS = {
-      slate:   { label: 'Gris',   cls: 'tag-slate',   dot: '#64748b' },
-      red:     { label: 'Rouge',  cls: 'tag-red',     dot: '#ef4444' },
-      amber:   { label: 'Ambre',  cls: 'tag-amber',   dot: '#f59e0b' },
-      emerald: { label: 'Vert',   cls: 'tag-emerald', dot: '#10b981' },
-      blue:    { label: 'Bleu',   cls: 'tag-blue',    dot: '#3b82f6' },
-      purple:  { label: 'Violet', cls: 'tag-purple',  dot: '#a855f7' },
-      pink:    { label: 'Rose',   cls: 'tag-pink',    dot: '#ec4899' },
-      cyan:    { label: 'Cyan',   cls: 'tag-cyan',    dot: '#06b6d4' }
-    };
-
-    const DEFAULT_TAGS = [
-      { id: 'general', label: 'Général', color: 'slate',   isDefault: true },
-      { id: 'urgent',  label: 'Urgent',  color: 'red',     isDefault: false },
-      { id: 'courses', label: 'Courses', color: 'emerald', isDefault: false },
-      { id: 'maison',  label: 'Maison',  color: 'amber',   isDefault: false },
-      { id: 'travail', label: 'Travail', color: 'blue',    isDefault: false },
-      { id: 'perso',   label: 'Perso',   color: 'purple',  isDefault: false }
+    const TAG_COLOR_PALETTE = [
+      { id: 'slate',   name: 'Gris ardoise', dot: '#64748b' },
+      { id: 'red',     name: 'Rouge',        dot: '#ef4444' },
+      { id: 'amber',   name: 'Ambre',        dot: '#f59e0b' },
+      { id: 'emerald', name: 'Émeraude',     dot: '#10b981' },
+      { id: 'blue',    name: 'Bleu',         dot: '#3b82f6' },
+      { id: 'purple',  name: 'Violet',       dot: '#a855f7' },
+      { id: 'pink',    name: 'Rose',         dot: '#ec4899' },
+      { id: 'cyan',    name: 'Cyan',         dot: '#06b6d4' }
     ];
 
-    let lists = [];
-    let activeListId = null;
+    const DEFAULT_TAGS = [
+      { id: 'general',  label: 'Général', color: 'slate',   isDefault: true },
+      { id: 'urgent',   label: 'Urgent',  color: 'red',     isDefault: false },
+      { id: 'courses',  label: 'Courses', color: 'amber',   isDefault: false },
+      { id: 'maison',   label: 'Maison',  color: 'emerald', isDefault: false },
+      { id: 'travail',  label: 'Travail', color: 'blue',    isDefault: false },
+      { id: 'perso',    label: 'Perso',   color: 'purple',  isDefault: false }
+    ];
+
+    const SUN_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>';
+    const MOON_ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>';
+
     let currentUser = null;
     let isLocalMode = false;
     let authMode = 'login';
+    let unsubscribeLists = null;
+    let unsubscribeTags = null;
+    let isInitialBootstrapping = false;
+
+    let lists = [];
+    let activeListId = null;
+    let userTags = [];
+    let localTagsUpdatedAt = 0;
+
     let filterStatus = 'all';
-    let categoryFilter = 'all';
+    let filterCategory = 'all';
     let searchQuery = '';
     let editingTaskId = null;
     let draggedTaskId = null;
-    let unsubscribeLists = null;
-    let unsubscribeTags = null;
-    let userTags = normalizeTagsArray(DEFAULT_TAGS);
-    let hasUserPickedAddTag = false;
-    let lastTagsTimestamp = 0;
-    let isCreatingDefaultList = false;
+
     let newTagSelectedColor = 'blue';
     let editingTagId = null;
-    let notifPrefs = { enabled: true, defaultHour: '09:00', bannerDismissed: false };
-    let notifIntervalId = null;
+    let editingTagDraftColor = 'blue';
 
-    // Suivi des états connus pour animer les modifications reçues depuis un autre terminal
+    let notifPrefs = { enabled: true, defaultHour: '09:00', bannerDismissed: false };
+    let dueCheckIntervalId = null;
     const knownItemStates = new Map();
     const recentlyUpdatedIds = new Set();
-
-    function uid(prefix = 'id') {
-      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-    }
     // =========================================================================
     // FIN BLOC JS : CONSTANTES & ÉTAT DE L'APPLICATION
     // =========================================================================
 
     // =========================================================================
-    // DÉBUT BLOC JS : THÈME, TOASTS, MODALE & STATUT DE SYNCHRONISATION
+    // DÉBUT BLOC JS : UTILITAIRES GÉNÉRAUX, THÈME, TOASTS & MODALES
     // =========================================================================
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
     function applyTheme(theme) {
       const normalized = theme === 'light' ? 'light' : 'dark';
       document.documentElement.setAttribute('data-theme', normalized);
@@ -2275,45 +2292,29 @@
         metaTheme.setAttribute('content', normalized === 'dark' ? '#0b1120' : '#4f46e5');
       }
 
-      const sunIcon = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`;
-      const moonIcon = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
-      const iconHtml = normalized === 'dark' ? sunIcon : moonIcon;
-
+      const iconHtml = normalized === 'dark' ? SUN_ICON : MOON_ICON;
       const appBtn = document.getElementById('themeToggleBtn');
       const authBtn = document.getElementById('authThemeBtn');
       if (appBtn) appBtn.innerHTML = iconHtml;
       if (authBtn) authBtn.innerHTML = iconHtml;
     }
 
-    function toggleTheme() {
-      const current = document.documentElement.getAttribute('data-theme') || 'dark';
-      applyTheme(current === 'dark' ? 'light' : 'dark');
-    }
-
     function showToast(message) {
       const box = document.getElementById('toastBox');
       if (!box) return;
-      const el = document.createElement('div');
-      el.className = 'toast-item';
-      el.textContent = message;
-      box.appendChild(el);
+      const item = document.createElement('div');
+      item.className = 'toast-item';
+      item.textContent = message;
+      box.appendChild(item);
       setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transition = 'opacity 0.25s ease';
-        setTimeout(() => el.remove(), 260);
-      }, 2600);
+        item.style.opacity = '0';
+        item.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => item.remove(), 260);
+      }, 2500);
     }
 
-    function setSyncStatus(state, text) {
-      const badge = document.getElementById('syncStatusBadge');
-      const label = document.getElementById('syncBadgeText');
-      if (!badge || !label) return;
-      badge.className = `sync-badge ${state}`;
-      label.textContent = text;
-    }
-
-    function openModal({
-      title = '',
+    function openCustomModal({
+      title,
       desc = '',
       showInput = false,
       defaultValue = '',
@@ -2322,7 +2323,7 @@
       isDanger = false
     }) {
       return new Promise((resolve) => {
-        const overlay = document.getElementById('customModal');
+        const modal = document.getElementById('customModal');
         const titleEl = document.getElementById('modalTitle');
         const descEl = document.getElementById('modalDesc');
         const inputEl = document.getElementById('modalInput');
@@ -2345,8 +2346,8 @@
         }
 
         confirmBtn.textContent = confirmText;
-        confirmBtn.className = `btn-modal-confirm${isDanger ? ' danger' : ''}`;
-        overlay.classList.add('open');
+        confirmBtn.className = isDanger ? 'btn-modal-confirm danger' : 'btn-modal-confirm';
+        modal.classList.add('open');
 
         if (showInput) {
           setTimeout(() => {
@@ -2356,20 +2357,28 @@
         }
 
         const cleanup = (result) => {
-          overlay.classList.remove('open');
+          modal.classList.remove('open');
           cancelBtn.removeEventListener('click', onCancel);
           confirmBtn.removeEventListener('click', onConfirm);
-          overlay.removeEventListener('click', onBackdrop);
-          inputEl.removeEventListener('keydown', onKeyDown);
+          inputEl.removeEventListener('keydown', onKey);
+          modal.removeEventListener('click', onBackdrop);
           resolve(result);
         };
 
-        const onCancel = () => cleanup(false);
-        const onConfirm = () => cleanup(showInput ? inputEl.value : true);
-        const onBackdrop = (e) => {
-          if (e.target === overlay) cleanup(false);
+        const onCancel = () => cleanup(null);
+        const onConfirm = () => {
+          if (showInput) {
+            const val = inputEl.value.trim();
+            if (!val) {
+              inputEl.focus();
+              return;
+            }
+            cleanup(val);
+          } else {
+            cleanup(true);
+          }
         };
-        const onKeyDown = (e) => {
+        const onKey = (e) => {
           if (e.key === 'Enter') {
             e.preventDefault();
             onConfirm();
@@ -2378,95 +2387,239 @@
             onCancel();
           }
         };
+        const onBackdrop = (e) => {
+          if (e.target === modal) onCancel();
+        };
 
         cancelBtn.addEventListener('click', onCancel);
         confirmBtn.addEventListener('click', onConfirm);
-        overlay.addEventListener('click', onBackdrop);
-        if (showInput) inputEl.addEventListener('keydown', onKeyDown);
+        inputEl.addEventListener('keydown', onKey);
+        modal.addEventListener('click', onBackdrop);
       });
     }
-    // =========================================================================
-    // FIN BLOC JS : THÈME, TOASTS, MODALE & STATUT DE SYNCHRONISATION
-    // =========================================================================
 
-    // =========================================================================
-    // DÉBUT BLOC JS : GESTION DES TYPES / ÉTIQUETTES & TYPE PAR DÉFAUT
-    // =========================================================================
-    function getUserTagsDoc(userId) {
-      return doc(db, 'users', userId, 'lists', USER_TAGS_DOC_ID);
+    function setSyncBadge(mode, label) {
+      const badge = document.getElementById('syncStatusBadge');
+      const text = document.getElementById('syncBadgeText');
+      if (!badge || !text) return;
+      badge.className = `sync-badge ${mode}`;
+      text.textContent = label;
     }
 
-    function normalizeTagsArray(rawTags) {
-      if (!Array.isArray(rawTags) || rawTags.length === 0) {
-        return DEFAULT_TAGS.map(t => ({ ...t }));
+    function translateFirebaseError(err) {
+      const code = err && err.code ? err.code : '';
+      switch (code) {
+        case 'auth/invalid-email':
+          return 'Adresse e-mail invalide.';
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+        case 'auth/invalid-credential':
+          return 'E-mail ou mot de passe incorrect.';
+        case 'auth/email-already-in-use':
+          return 'Un compte existe déjà avec cette adresse e-mail.';
+        case 'auth/weak-password':
+          return 'Le mot de passe doit contenir au moins 6 caractères.';
+        case 'auth/too-many-requests':
+          return 'Trop de tentatives. Réessayez dans quelques minutes.';
+        case 'auth/network-request-failed':
+          return 'Erreur réseau. Vérifiez votre connexion Internet.';
+        case 'permission-denied':
+          return 'Accès refusé par Firestore. Vérifiez les règles de sécurité.';
+        default:
+          return err && err.message ? err.message : 'Une erreur inattendue est survenue.';
       }
-      const cleaned = rawTags
-        .filter(t => t && typeof t === 'object' && String(t.label || '').trim())
-        .map((t, idx) => ({
-          id: String(t.id || `tag_${idx}`),
-          label: String(t.label).trim(),
-          color: TAG_COLORS[t.color] ? t.color : 'slate',
-          isDefault: Boolean(t.isDefault)
-        }));
+    }
+    // =========================================================================
+    // FIN BLOC JS : UTILITAIRES GÉNÉRAUX, THÈME, TOASTS & MODALES
+    // =========================================================================
 
-      if (cleaned.length === 0) {
-        return DEFAULT_TAGS.map(t => ({ ...t }));
-      }
-      if (!cleaned.some(t => t.isDefault)) {
+    // =========================================================================
+    // DÉBUT BLOC JS : GESTION DES TYPES / ÉTIQUETTES PERSONNALISABLES
+    // =========================================================================
+    function getDefaultTags() {
+      return DEFAULT_TAGS.map((t) => ({ ...t }));
+    }
+
+    function normalizeTagsArray(raw) {
+      if (!Array.isArray(raw) || raw.length === 0) return getDefaultTags();
+      const validColors = new Set(TAG_COLOR_PALETTE.map((c) => c.id));
+      const seen = new Set();
+      const cleaned = [];
+
+      raw.forEach((item, idx) => {
+        if (!item || typeof item !== 'object') return;
+        const id = String(item.id || uid('tag')).trim();
+        const label = String(item.label || '').trim();
+        if (!id || !label || seen.has(id)) return;
+        seen.add(id);
+        cleaned.push({
+          id,
+          label: label.slice(0, 28),
+          color: validColors.has(item.color) ? item.color : 'slate',
+          isDefault: Boolean(item.isDefault),
+          order: typeof item.order === 'number' ? item.order : idx
+        });
+      });
+
+      if (cleaned.length === 0) return getDefaultTags();
+      if (!cleaned.some((t) => t.isDefault)) {
         cleaned[0].isDefault = true;
+      } else {
+        let firstDefaultFound = false;
+        cleaned.forEach((t) => {
+          if (t.isDefault) {
+            if (!firstDefaultFound) firstDefaultFound = true;
+            else t.isDefault = false;
+          }
+        });
       }
       return cleaned;
     }
 
     function getDefaultTagId() {
-      const def = userTags.find(t => t.isDefault) || userTags[0];
-      return def ? def.id : 'general';
+      const def = userTags.find((t) => t.isDefault);
+      return def ? def.id : (userTags[0] ? userTags[0].id : 'general');
     }
 
     function getTagById(tagId) {
-      return userTags.find(t => t.id === tagId)
-        || userTags.find(t => t.isDefault)
-        || userTags[0]
-        || { id: 'general', label: 'Général', color: 'slate', isDefault: true };
+      return userTags.find((t) => t.id === tagId) || userTags[0] || { id: 'general', label: 'Général', color: 'slate' };
     }
 
     function loadLocalTags() {
-      const raw = SafeStorage.getItem(LOCAL_TAGS_KEY);
-      if (!raw) {
-        userTags = normalizeTagsArray(DEFAULT_TAGS);
+      try {
+        const raw = SafeStorage.getItem(LOCAL_TAGS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            userTags = normalizeTagsArray(parsed);
+            return;
+          }
+          if (parsed && Array.isArray(parsed.tags)) {
+            userTags = normalizeTagsArray(parsed.tags);
+            localTagsUpdatedAt = Number(parsed.updatedAt || 0);
+            return;
+          }
+        }
+      } catch (e) {}
+      userTags = getDefaultTags();
+    }
+
+    function saveLocalTags(updatedAtMs = Date.now()) {
+      localTagsUpdatedAt = updatedAtMs;
+      SafeStorage.setItem(LOCAL_TAGS_KEY, JSON.stringify({
+        tags: userTags,
+        updatedAt: localTagsUpdatedAt
+      }));
+    }
+
+    function applyRemoteTagsIfNewer(rawTags, remoteUpdatedAtMs) {
+      if (!Array.isArray(rawTags) || rawTags.length === 0) return false;
+      const normalized = normalizeTagsArray(rawTags);
+      const ts = Number(remoteUpdatedAtMs || 0);
+      if (ts > 0 && ts < localTagsUpdatedAt) return false;
+
+      const prevJson = JSON.stringify(userTags);
+      const nextJson = JSON.stringify(normalized);
+      if (ts > localTagsUpdatedAt) localTagsUpdatedAt = ts;
+      if (prevJson === nextJson) return false;
+
+      userTags = normalized;
+      saveLocalTags(localTagsUpdatedAt || Date.now());
+      populateTagSelects();
+      if (document.getElementById('tagsManagerModal').classList.contains('open')) {
+        renderTagsManager();
+      }
+      return true;
+    }
+
+    async function persistUserTags() {
+      const nowMs = Date.now();
+      saveLocalTags(nowMs);
+      populateTagSelects();
+      render();
+
+      const feedbackEl = document.getElementById('tagsSyncFeedback');
+      if (!currentUser || isLocalMode) {
+        if (feedbackEl) {
+          feedbackEl.textContent = '✓ Types enregistrés localement sur cet appareil.';
+          feedbackEl.className = 'auth-feedback success';
+          feedbackEl.classList.remove('hidden');
+        }
         return;
       }
+
+      setSyncBadge('syncing', 'Synchro...');
+      if (feedbackEl) {
+        feedbackEl.textContent = 'Enregistrement sur le cloud en cours...';
+        feedbackEl.className = 'auth-feedback success';
+        feedbackEl.classList.remove('hidden');
+      }
+
+      const serializedTags = userTags.map((t, idx) => ({
+        id: t.id,
+        label: t.label,
+        color: t.color,
+        isDefault: Boolean(t.isDefault),
+        order: idx
+      }));
+
       try {
-        userTags = normalizeTagsArray(JSON.parse(raw));
-      } catch (e) {
-        userTags = normalizeTagsArray(DEFAULT_TAGS);
+        const batch = writeBatch(db);
+        const sysDocRef = doc(db, 'users', currentUser.uid, 'lists', USER_TAGS_DOC_ID);
+        batch.set(sysDocRef, {
+          isSystemTagsDoc: true,
+          tags: serializedTags,
+          tagsUpdatedAt: nowMs,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+
+        lists.forEach((l) => {
+          if (!l || !l.id) return;
+          const listRef = doc(db, 'users', currentUser.uid, 'lists', l.id);
+          batch.set(listRef, {
+            tagsSnapshot: serializedTags,
+            tagsUpdatedAt: nowMs
+          }, { merge: true });
+        });
+
+        await batch.commit();
+        setSyncBadge('live', 'En direct');
+        if (feedbackEl) {
+          feedbackEl.textContent = '✓ Types enregistrés et synchronisés avec le cloud.';
+          feedbackEl.className = 'auth-feedback success';
+          feedbackEl.classList.remove('hidden');
+        }
+      } catch (err) {
+        console.error('Erreur sauvegarde types Firestore :', err);
+        setSyncBadge('offline', 'Erreur sync');
+        if (feedbackEl) {
+          feedbackEl.textContent = `Erreur cloud : ${translateFirebaseError(err)}`;
+          feedbackEl.className = 'auth-feedback error';
+          feedbackEl.classList.remove('hidden');
+        }
       }
     }
 
-    function saveLocalTags() {
-      SafeStorage.setItem(LOCAL_TAGS_KEY, JSON.stringify(userTags));
-    }
-
-    function populateTagSelects(forceDefaultSelection = false) {
+    function populateTagSelects() {
       const addSelect = document.getElementById('newTaskCategory');
       const filterSelect = document.getElementById('categoryFilterSelect');
       if (!addSelect || !filterSelect) return;
 
       const prevAddVal = addSelect.value;
-      const prevFilterVal = filterSelect.value || categoryFilter;
+      const prevFilterVal = filterSelect.value || filterCategory || 'all';
+      const defaultId = getDefaultTagId();
 
       addSelect.innerHTML = '';
-      userTags.forEach(tag => {
+      userTags.forEach((tag) => {
         const opt = document.createElement('option');
         opt.value = tag.id;
         opt.textContent = tag.isDefault ? `${tag.label} ★` : tag.label;
         addSelect.appendChild(opt);
       });
-
-      if (!forceDefaultSelection && prevAddVal && userTags.some(t => t.id === prevAddVal)) {
+      if (prevAddVal && userTags.some((t) => t.id === prevAddVal)) {
         addSelect.value = prevAddVal;
       } else {
-        addSelect.value = getDefaultTagId();
+        addSelect.value = defaultId;
       }
 
       filterSelect.innerHTML = '';
@@ -2475,216 +2628,242 @@
       allOpt.textContent = 'Tous les types';
       filterSelect.appendChild(allOpt);
 
-      userTags.forEach(tag => {
+      userTags.forEach((tag) => {
         const opt = document.createElement('option');
         opt.value = tag.id;
         opt.textContent = tag.label;
         filterSelect.appendChild(opt);
       });
 
-      if (prevFilterVal === 'all' || userTags.some(t => t.id === prevFilterVal)) {
+      if (prevFilterVal === 'all' || userTags.some((t) => t.id === prevFilterVal)) {
         filterSelect.value = prevFilterVal;
-        categoryFilter = prevFilterVal;
+        filterCategory = prevFilterVal;
       } else {
         filterSelect.value = 'all';
-        categoryFilter = 'all';
+        filterCategory = 'all';
       }
     }
 
-    function setTagsFeedback(type, msg) {
-      const el = document.getElementById('tagsSyncFeedback');
-      if (!el) return;
-      if (!msg) {
-        el.classList.add('hidden');
-        return;
-      }
-      el.className = `auth-feedback ${type}`;
-      el.textContent = msg;
-      el.classList.remove('hidden');
-    }
-
-    async function persistUserTags() {
-      lastTagsTimestamp = Date.now();
-      saveLocalTags();
-
-      if (!currentUser || isLocalMode) {
-        setTagsFeedback('success', '✓ Types enregistrés localement.');
-        return;
-      }
-
-      setSyncStatus('syncing', 'Synchro...');
-      const serializedTags = userTags.map(t => ({
-        id: t.id,
-        label: t.label,
-        color: t.color,
-        isDefault: Boolean(t.isDefault)
-      }));
-
-      try {
-        await setDoc(getUserTagsDoc(currentUser.uid), {
-          isSystemTagsDoc: true,
-          tags: serializedTags,
-          tagsUpdatedAt: lastTagsTimestamp,
-          updatedAt: serverTimestamp()
+    function renderColorSwatches(containerEl, selectedColor, onSelect) {
+      containerEl.innerHTML = '';
+      TAG_COLOR_PALETTE.forEach((c) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `color-swatch-btn${c.id === selectedColor ? ' selected' : ''}`;
+        btn.style.backgroundColor = c.dot;
+        btn.title = c.name;
+        btn.setAttribute('aria-label', c.name);
+        btn.addEventListener('click', () => {
+          onSelect(c.id);
         });
-
-        if (lists.length > 0) {
-          const batch = writeBatch(db);
-          lists.forEach(l => {
-            batch.update(doc(db, 'users', currentUser.uid, 'lists', l.id), {
-              userTags: serializedTags,
-              tagsUpdatedAt: lastTagsTimestamp
-            });
-          });
-          await batch.commit();
-        }
-        setTagsFeedback('success', '✓ Types enregistrés et synchronisés avec le cloud.');
-      } catch (err) {
-        console.error('Erreur sauvegarde types :', err);
-        setTagsFeedback('error', `Erreur cloud (${err.code || 'sync'}) : vérifiez votre connexion.`);
-      }
+        containerEl.appendChild(btn);
+      });
     }
 
-    async function reassignDeletedTagInLists(deletedTagId, fallbackTagId) {
-      lists.forEach(l => {
-        if (!l.itemsMap) return;
-        Object.values(l.itemsMap).forEach(item => {
-          if (item && item.tag === deletedTagId) {
-            item.tag = fallbackTagId;
-          }
-        });
+    function renderTagsManager() {
+      const listEl = document.getElementById('tagsManagerList');
+      const createSwatchesEl = document.getElementById('newTagColorSwatches');
+      if (!listEl || !createSwatchesEl) return;
+
+      renderColorSwatches(createSwatchesEl, newTagSelectedColor, (colorId) => {
+        newTagSelectedColor = colorId;
+        renderTagsManager();
       });
 
-      if (!currentUser || isLocalMode) {
-        saveLocalState();
-        return;
-      }
+      listEl.innerHTML = '';
+      userTags.forEach((tag) => {
+        const li = document.createElement('li');
+        li.className = 'tag-manager-row';
 
-      try {
-        const batch = writeBatch(db);
-        let hasWrites = false;
-        lists.forEach(l => {
-          if (!l.itemsMap) return;
-          const updates = {};
-          Object.values(l.itemsMap).forEach(item => {
-            if (item && item.tag === fallbackTagId) {
-              updates[`itemsMap.${item.id}.tag`] = fallbackTagId;
+        if (editingTagId === tag.id) {
+          const editBox = document.createElement('div');
+          editBox.className = 'tag-manager-edit-box';
+
+          const topRow = document.createElement('div');
+          topRow.className = 'tag-manager-edit-top';
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'tag-manager-edit-input';
+          input.value = tag.label;
+          input.maxLength = 28;
+
+          const saveBtn = document.createElement('button');
+          saveBtn.type = 'button';
+          saveBtn.className = 'btn-inline-save';
+          saveBtn.textContent = 'OK';
+
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.className = 'btn-inline-cancel';
+          cancelBtn.textContent = 'Annuler';
+
+          const swatchesRow = document.createElement('div');
+          swatchesRow.className = 'color-swatches';
+          renderColorSwatches(swatchesRow, editingTagDraftColor, (cId) => {
+            editingTagDraftColor = cId;
+            renderTagsManager();
+          });
+
+          const commitTagEdit = async () => {
+            const newLabel = input.value.trim();
+            if (!newLabel) {
+              input.focus();
+              return;
+            }
+            tag.label = newLabel.slice(0, 28);
+            tag.color = editingTagDraftColor;
+            editingTagId = null;
+            renderTagsManager();
+            await persistUserTags();
+            showToast('Type mis à jour.');
+          };
+
+          saveBtn.addEventListener('click', commitTagEdit);
+          cancelBtn.addEventListener('click', () => {
+            editingTagId = null;
+            renderTagsManager();
+          });
+          input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitTagEdit();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              editingTagId = null;
+              renderTagsManager();
             }
           });
-          if (Object.keys(updates).length > 0) {
-            batch.update(doc(db, 'users', currentUser.uid, 'lists', l.id), updates);
-            hasWrites = true;
+
+          topRow.appendChild(input);
+          topRow.appendChild(saveBtn);
+          topRow.appendChild(cancelBtn);
+          editBox.appendChild(topRow);
+          editBox.appendChild(swatchesRow);
+          li.appendChild(editBox);
+          listEl.appendChild(li);
+          setTimeout(() => input.focus(), 20);
+          return;
+        }
+
+        const left = document.createElement('div');
+        left.className = 'tag-row-left';
+
+        const pill = document.createElement('span');
+        pill.className = `cat-pill tag-${tag.color}`;
+        pill.textContent = tag.label;
+        left.appendChild(pill);
+
+        if (tag.isDefault) {
+          const defBadge = document.createElement('span');
+          defBadge.className = 'default-tag-badge';
+          defBadge.textContent = 'Par défaut';
+          left.appendChild(defBadge);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'tag-row-actions';
+
+        const starBtn = document.createElement('button');
+        starBtn.type = 'button';
+        starBtn.className = `btn-task-icon star-default${tag.isDefault ? ' active' : ''}`;
+        starBtn.title = tag.isDefault ? 'Type par défaut actuel' : 'Définir comme type par défaut';
+        starBtn.innerHTML = tag.isDefault
+          ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>'
+          : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>';
+        starBtn.addEventListener('click', async () => {
+          if (tag.isDefault) return;
+          userTags.forEach((t) => { t.isDefault = (t.id === tag.id); });
+          document.getElementById('newTaskCategory').value = tag.id;
+          renderTagsManager();
+          await persistUserTags();
+          showToast(`« ${tag.label} » défini comme type par défaut.`);
+        });
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn-task-icon';
+        editBtn.title = 'Modifier ce type';
+        editBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>';
+        editBtn.addEventListener('click', () => {
+          editingTagId = tag.id;
+          editingTagDraftColor = tag.color;
+          renderTagsManager();
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-task-icon delete';
+        delBtn.title = 'Supprimer ce type';
+        delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
+        delBtn.addEventListener('click', async () => {
+          if (userTags.length <= 1) {
+            showToast('Vous devez conserver au moins un type.');
+            return;
           }
+          const confirmed = await openCustomModal({
+            title: `Supprimer le type « ${tag.label} » ?`,
+            desc: 'Les tâches utilisant ce type basculeront automatiquement vers votre type par défaut.',
+            confirmText: 'Supprimer',
+            isDanger: true
+          });
+          if (!confirmed) return;
+
+          const wasDefault = Boolean(tag.isDefault);
+          userTags = userTags.filter((t) => t.id !== tag.id);
+          if (wasDefault && userTags.length > 0) {
+            userTags[0].isDefault = true;
+          }
+          const fallbackId = getDefaultTagId();
+
+          // Réassigner les tâches qui utilisaient le type supprimé
+          for (const l of lists) {
+            if (!l || !l.itemsMap) continue;
+            const affectedIds = Object.keys(l.itemsMap).filter((tid) => l.itemsMap[tid].tag === tag.id);
+            if (affectedIds.length > 0) {
+              affectedIds.forEach((tid) => { l.itemsMap[tid].tag = fallbackId; });
+              if (currentUser && !isLocalMode) {
+                const payload = { updatedAt: serverTimestamp() };
+                affectedIds.forEach((tid) => {
+                  payload[`itemsMap.${tid}.tag`] = fallbackId;
+                });
+                updateDoc(doc(db, 'users', currentUser.uid, 'lists', l.id), payload).catch(() => {});
+              }
+            }
+          }
+
+          if (!currentUser || isLocalMode) {
+            saveLocalOfflineState();
+          }
+          renderTagsManager();
+          await persistUserTags();
+          showToast('Type supprimé.');
         });
-        if (hasWrites) await batch.commit();
-      } catch (err) {
-        console.warn('Réaffectation type supprimé :', err);
-      }
-    }
 
-    async function toggleAutoSortInStore(listId, enabled) {
-      const target = lists.find(l => l.id === listId);
-      if (!target) return;
-      target.autoSort = Boolean(enabled);
-      render();
+        actions.appendChild(starBtn);
+        actions.appendChild(editBtn);
+        actions.appendChild(delBtn);
 
-      if (!currentUser || isLocalMode) {
-        saveLocalState();
-        return;
-      }
-
-      setSyncStatus('syncing', 'Synchro...');
-      try {
-        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', listId), {
-          autoSort: target.autoSort,
-          updatedAt: serverTimestamp()
-        });
-      } catch (err) {
-        console.error('Erreur tri auto :', err);
-      }
+        li.appendChild(left);
+        li.appendChild(actions);
+        listEl.appendChild(li);
+      });
     }
     // =========================================================================
-    // FIN BLOC JS : GESTION DES TYPES / ÉTIQUETTES & TYPE PAR DÉFAUT
+    // FIN BLOC JS : GESTION DES TYPES / ÉTIQUETTES PERSONNALISABLES
     // =========================================================================
 
     // =========================================================================
-    // DÉBUT BLOC JS : GESTION DES ÉCHÉANCES (DATE/HEURE) & NOTIFICATIONS PWA
+    // DÉBUT BLOC JS : ÉCHÉANCES (DATE/HEURE) & NOTIFICATIONS
     // =========================================================================
-    function getTodayDateString() {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const d = String(now.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
-    }
-
-    function normalizeDeadline(rawDate, rawTime) {
-      let dueDate = String(rawDate || '').trim();
-      const dueTime = String(rawTime || '').trim();
-      // Si seule une heure est saisie sans date, on associe la date du jour
-      if (!dueDate && dueTime) {
-        dueDate = getTodayDateString();
-      }
-      return { dueDate, dueTime };
-    }
-
-    function getDeadlineTimestampMs(dueDate, dueTime) {
-      if (!dueDate && !dueTime) return null;
-      const effectiveDate = dueDate || getTodayDateString();
-      const effectiveTime = dueTime || notifPrefs.defaultHour || '09:00';
-      const parsed = new Date(`${effectiveDate}T${effectiveTime}:00`);
-      const ms = parsed.getTime();
-      return Number.isNaN(ms) ? null : ms;
-    }
-
-    function formatDeadlineDisplay(dueDate, dueTime) {
-      if (!dueDate && !dueTime) return null;
-      const effectiveDate = dueDate || getTodayDateString();
-      const [yStr, mStr, dStr] = effectiveDate.split('-');
-      const targetDay = new Date(Number(yStr), Number(mStr) - 1, Number(dStr));
-      const now = new Date();
-      const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const diffDays = Math.round((targetDay.getTime() - todayStart.getTime()) / 86400000);
-
-      let dateLabel = '';
-      if (diffDays === 0) {
-        dateLabel = "Aujourd'hui";
-      } else if (diffDays === 1) {
-        dateLabel = 'Demain';
-      } else if (diffDays === -1) {
-        dateLabel = 'Hier';
-      } else {
-        const opts = { day: 'numeric', month: 'short' };
-        if (targetDay.getFullYear() !== now.getFullYear()) {
-          opts.year = 'numeric';
-        }
-        dateLabel = targetDay.toLocaleDateString('fr-FR', opts);
-      }
-
-      const fullLabel = dueTime ? `${dateLabel} · ${dueTime}` : dateLabel;
-      const targetMs = getDeadlineTimestampMs(effectiveDate, dueTime);
-      let statusCls = 'due-upcoming';
-      if (targetMs !== null) {
-        const diffMs = targetMs - now.getTime();
-        if (diffMs < 0) {
-          statusCls = 'due-overdue';
-        } else if (diffDays === 0 || diffMs <= 7200000) {
-          statusCls = 'due-soon';
-        }
-      }
-
-      return { label: fullLabel, statusCls };
-    }
-
     function loadNotifPrefs() {
-      const raw = SafeStorage.getItem(NOTIF_PREFS_KEY);
-      if (!raw) return;
       try {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
+        const raw = SafeStorage.getItem(NOTIF_PREFS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
           notifPrefs = {
             enabled: parsed.enabled !== false,
-            defaultHour: parsed.defaultHour || '09:00',
+            defaultHour: typeof parsed.defaultHour === 'string' && /^\d{2}:\d{2}$/.test(parsed.defaultHour) ? parsed.defaultHour : '09:00',
             bannerDismissed: Boolean(parsed.bannerDismissed)
           };
         }
@@ -2693,13 +2872,124 @@
 
     function saveNotifPrefs() {
       SafeStorage.setItem(NOTIF_PREFS_KEY, JSON.stringify(notifPrefs));
+      syncRemindersToIndexedDB();
+    }
+
+    function getOrCreateDeviceId() {
+      let devId = SafeStorage.getItem(DEVICE_ID_STORAGE);
+      if (!devId) {
+        devId = uid('dev');
+        SafeStorage.setItem(DEVICE_ID_STORAGE, devId);
+      }
+      return devId;
+    }
+
+    function syncRemindersToIndexedDB() {
+      if (typeof indexedDB === 'undefined') return;
+      try {
+        const pendingTasks = [];
+        lists.forEach((list) => {
+          if (!list || !list.itemsMap) return;
+          Object.values(list.itemsMap).forEach((item) => {
+            if (!item || item.done || item.notified) return;
+            if (!item.dueDate && !item.dueTime) return;
+            const targetMs = getDeadlineTimestampMs(item.dueDate, item.dueTime);
+            if (targetMs !== null) {
+              pendingTasks.push({
+                id: item.id,
+                listId: list.id,
+                listTitle: list.title || 'Ma Checklist',
+                text: item.text,
+                dueDate: item.dueDate || '',
+                dueTime: item.dueTime || '',
+                targetMs
+              });
+            }
+          });
+        });
+
+        const req = indexedDB.open('checklist_sw_db', 1);
+        req.onupgradeneeded = (e) => {
+          const idb = e.target.result;
+          if (!idb.objectStoreNames.contains('reminders')) {
+            idb.createObjectStore('reminders');
+          }
+        };
+        req.onsuccess = (e) => {
+          const idb = e.target.result;
+          const tx = idb.transaction('reminders', 'readwrite');
+          tx.objectStore('reminders').put({
+            enabled: Boolean(notifPrefs.enabled),
+            updatedAt: Date.now(),
+            tasks: pendingTasks
+          }, 'state');
+          tx.oncomplete = () => {
+            idb.close();
+            if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+              navigator.serviceWorker.controller.postMessage({ type: 'SYNC_REMINDERS' });
+            }
+          };
+        };
+      } catch (err) {
+        console.warn('Synchronisation IndexedDB SW ignorée :', err);
+      }
+    }
+
+    async function registerBackgroundWebPush(vapidKeyInput) {
+      const statusEl = document.getElementById('pushTokenStatus');
+      const vapidKey = String(vapidKeyInput || '').trim();
+      if (!vapidKey) {
+        if (statusEl) statusEl.textContent = 'Collez votre clé publique VAPID Firebase ci-dessus.';
+        return;
+      }
+
+      const granted = await requestNotificationPermissionFromUser();
+      if (!granted) return;
+
+      if (!('serviceWorker' in navigator)) {
+        if (statusEl) statusEl.textContent = 'Service Worker non disponible sur ce navigateur.';
+        return;
+      }
+
+      try {
+        if (statusEl) statusEl.textContent = 'Enregistrement du canal Web Push en cours...';
+        const reg = await navigator.serviceWorker.ready;
+        const { getMessaging, getToken } = await import("https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging.js");
+        const messaging = getMessaging(app);
+        const token = await getToken(messaging, {
+          vapidKey,
+          serviceWorkerRegistration: reg
+        });
+
+        if (!token) {
+          if (statusEl) statusEl.textContent = 'Impossible d’obtenir un jeton Push sur cet appareil.';
+          return;
+        }
+
+        SafeStorage.setItem(FCM_VAPID_KEY_STORAGE, vapidKey);
+        if (currentUser && !isLocalMode) {
+          const devId = getOrCreateDeviceId();
+          await setDoc(doc(db, 'users', currentUser.uid, 'lists', `system_device_${devId}`), {
+            isSystemTagsDoc: true,
+            isDeviceTokenDoc: true,
+            fcmToken: token,
+            platform: navigator.userAgent.slice(0, 120),
+            updatedAt: serverTimestamp()
+          });
+        }
+        if (statusEl) statusEl.textContent = '✓ Appareil enregistré pour les notifications Web Push (appli fermée).';
+        showToast('Web Push activé pour cet appareil !');
+      } catch (err) {
+        console.error('Erreur Web Push FCM :', err);
+        if (statusEl) statusEl.textContent = `Erreur Web Push : ${err.message || err.code || 'vérifiez la clé VAPID'}`;
+      }
     }
 
     function isBrowserNotifSupported() {
       return typeof window !== 'undefined' && 'Notification' in window;
     }
 
-    function updateNotifHeaderButton() {
+    function updateNotifHeaderIndicator() {
       const btn = document.getElementById('notifToggleBtn');
       const dot = document.getElementById('notifStatusDot');
       if (!btn || !dot) return;
@@ -2707,24 +2997,94 @@
       btn.classList.remove('notif-active', 'notif-blocked');
       dot.classList.add('hidden');
 
-      if (!isBrowserNotifSupported()) {
-        btn.title = 'Notifications non prises en charge sur ce navigateur';
-        return;
-      }
-
-      if (Notification.permission === 'denied') {
+      if (!isBrowserNotifSupported()) return;
+      const perm = Notification.permission;
+      if (perm === 'denied') {
         btn.classList.add('notif-blocked');
-        btn.title = 'Notifications bloquées par le navigateur';
-      } else if (Notification.permission === 'granted' && notifPrefs.enabled) {
+      } else if (perm === 'granted' && notifPrefs.enabled) {
         btn.classList.add('notif-active');
         dot.classList.remove('hidden');
-        btn.title = 'Notifications actives';
-      } else {
-        btn.title = 'Activer les notifications de rappel';
       }
     }
 
-    function playGentleChime() {
+    function refreshNotifModalUI() {
+      const statusBox = document.getElementById('notifModalStatusBox');
+      const enabledCheck = document.getElementById('notifEnabledCheck');
+      const defaultHourInput = document.getElementById('notifDefaultHourInput');
+      const vapidInput = document.getElementById('fcmVapidInput');
+      const pushStatus = document.getElementById('pushTokenStatus');
+
+      enabledCheck.checked = notifPrefs.enabled;
+      defaultHourInput.value = notifPrefs.defaultHour || '09:00';
+      if (vapidInput) {
+        vapidInput.value = SafeStorage.getItem(FCM_VAPID_KEY_STORAGE) || '';
+      }
+      if (pushStatus && !pushStatus.textContent) {
+        pushStatus.textContent = SafeStorage.getItem(FCM_VAPID_KEY_STORAGE)
+          ? 'Clé VAPID configurée. Cliquez sur Activer pour renouveler ce terminal.'
+          : 'Optionnel : permet de réveiller l’appli même totalement fermée via Firebase.';
+      }
+
+      if (!isBrowserNotifSupported()) {
+        statusBox.className = 'auth-feedback error';
+        statusBox.textContent = 'Les notifications système ne sont pas prises en charge par ce navigateur.';
+        return;
+      }
+
+      const perm = Notification.permission;
+      if (perm === 'granted') {
+        statusBox.className = 'auth-feedback success';
+        statusBox.textContent = notifPrefs.enabled
+          ? '✓ Autorisation accordée : les notifications de rappel sont actives.'
+          : 'Autorisation accordée, mais les rappels sont actuellement mis en pause.';
+      } else if (perm === 'denied') {
+        statusBox.className = 'auth-feedback error';
+        statusBox.textContent = 'Notifications bloquées dans les réglages du navigateur ou du téléphone.';
+      } else {
+        statusBox.className = 'auth-feedback';
+        statusBox.style.backgroundColor = 'var(--primary-soft)';
+        statusBox.style.color = 'var(--primary)';
+        statusBox.textContent = 'Autorisation en attente. Activez l’interrupteur ci-dessous pour autoriser les rappels.';
+      }
+    }
+
+    async function requestNotificationPermissionFromUser() {
+      if (!isBrowserNotifSupported()) {
+        showToast('Notifications non supportées sur ce navigateur.');
+        return false;
+      }
+      if (Notification.permission === 'granted') {
+        notifPrefs.enabled = true;
+        saveNotifPrefs();
+        updateNotifHeaderIndicator();
+        refreshNotifModalUI();
+        return true;
+      }
+      if (Notification.permission === 'denied') {
+        showToast('Notifications bloquées dans les paramètres du navigateur.');
+        updateNotifHeaderIndicator();
+        refreshNotifModalUI();
+        return false;
+      }
+      try {
+        const res = await Notification.requestPermission();
+        if (res === 'granted') {
+          notifPrefs.enabled = true;
+          saveNotifPrefs();
+          document.getElementById('notifPermissionBanner').classList.add('hidden');
+          showToast('Notifications de rappel activées !');
+          updateNotifHeaderIndicator();
+          refreshNotifModalUI();
+          checkDueTaskNotifications();
+          return true;
+        }
+      } catch (e) {}
+      updateNotifHeaderIndicator();
+      refreshNotifModalUI();
+      return false;
+    }
+
+    function playGentleNotificationChime() {
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return;
@@ -2732,10 +3092,10 @@
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.type = 'sine';
-        osc.frequency.setValueAtTime(660, ctx.currentTime);
-        osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.16);
+        osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+        osc.frequency.setValueAtTime(880, ctx.currentTime + 0.14);
         gain.gain.setValueAtTime(0.08, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.45);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start();
@@ -2743,11 +3103,10 @@
       } catch (e) {}
     }
 
-    async function dispatchSystemNotification(title, body, tagKey) {
-      playGentleChime();
-      showToast(`⏰ ${title} — ${body}`);
-
-      if (!isBrowserNotifSupported() || Notification.permission !== 'granted' || !notifPrefs.enabled) {
+    async function dispatchSystemNotification(title, body, tag) {
+      playGentleNotificationChime();
+      if (!isBrowserNotifSupported() || Notification.permission !== 'granted') {
+        showToast(`⏰ ${title} : ${body}`);
         return;
       }
 
@@ -2755,7 +3114,7 @@
         body,
         icon: './icon-192.png',
         badge: './icon-192.png',
-        tag: tagKey || `checklist-notif-${Date.now()}`,
+        tag: tag || `chk-${Date.now()}`,
         renotify: true,
         vibrate: [200, 100, 200]
       };
@@ -2768,276 +3127,279 @@
             return;
           }
         }
+      } catch (e) {}
+
+      try {
         new Notification(title, options);
-      } catch (err) {
-        console.warn('Affichage notification système ignoré :', err);
+      } catch (e) {
+        showToast(`⏰ ${title} : ${body}`);
       }
     }
 
-    async function requestNotificationPermissionFromUser() {
-      if (!isBrowserNotifSupported()) {
-        showToast('Les notifications ne sont pas disponibles dans cet aperçu.');
-        return false;
+    function maybePromptNotifBanner(forceShow = false) {
+      const banner = document.getElementById('notifPermissionBanner');
+      if (!banner || !isBrowserNotifSupported()) return;
+      if (Notification.permission === 'default' && (forceShow || !notifPrefs.bannerDismissed)) {
+        banner.classList.remove('hidden');
       }
-      if (Notification.permission === 'denied') {
-        showToast('Notifications bloquées dans les réglages du navigateur.');
-        updateNotifHeaderButton();
-        return false;
-      }
-      if (Notification.permission === 'granted') {
-        notifPrefs.enabled = true;
-        saveNotifPrefs();
-        updateNotifHeaderButton();
-        return true;
-      }
-      try {
-        const perm = await Notification.requestPermission();
-        if (perm === 'granted') {
-          notifPrefs.enabled = true;
-          saveNotifPrefs();
-          updateNotifHeaderButton();
-          document.getElementById('notifPermissionBanner')?.classList.add('hidden');
-          showToast('Notifications activées avec succès !');
-          return true;
+    }
+
+    function getTodayDateStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getDeadlineTimestampMs(dueDate, dueTime) {
+      if (!dueDate && !dueTime) return null;
+      const datePart = dueDate || getTodayDateStr();
+      const timePart = dueTime || notifPrefs.defaultHour || '09:00';
+      const [y, m, d] = datePart.split('-').map(Number);
+      const [hh, mm] = timePart.split(':').map(Number);
+      if (!y || !m || !d || Number.isNaN(hh) || Number.isNaN(mm)) return null;
+      return new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
+    }
+
+    function formatDueBadge(dueDate, dueTime, isDone) {
+      if (!dueDate && !dueTime) return null;
+      const targetMs = getDeadlineTimestampMs(dueDate, dueTime);
+      const now = new Date();
+      const todayStr = getTodayDateStr();
+
+      const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
+
+      const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+
+      let dateLabel = '';
+      if (dueDate) {
+        if (dueDate === todayStr) dateLabel = "Aujourd'hui";
+        else if (dueDate === tomorrowStr) dateLabel = 'Demain';
+        else if (dueDate === yesterdayStr) dateLabel = 'Hier';
+        else {
+          const parts = dueDate.split('-');
+          const sameYear = Number(parts[0]) === now.getFullYear();
+          dateLabel = sameYear ? `${parts[2]}/${parts[1]}` : `${parts[2]}/${parts[1]}/${parts[0].slice(2)}`;
         }
-      } catch (err) {
-        console.warn('Demande de permission notification :', err);
-      }
-      updateNotifHeaderButton();
-      return false;
-    }
-
-    function maybePromptNotifBanner(hasDeadline) {
-      if (!hasDeadline || !isBrowserNotifSupported()) return;
-      if (Notification.permission === 'default' && !notifPrefs.bannerDismissed) {
-        document.getElementById('notifPermissionBanner')?.classList.remove('hidden');
-      }
-    }
-
-    async function markTaskAsNotified(listId, taskId) {
-      const list = lists.find(l => l.id === listId);
-      if (!list || !list.itemsMap || !list.itemsMap[taskId]) return;
-      list.itemsMap[taskId].notified = true;
-
-      if (!currentUser || isLocalMode) {
-        saveLocalState();
-        return;
       }
 
-      try {
-        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', listId), {
-          [`itemsMap.${taskId}.notified`]: true
-        });
-      } catch (err) {
-        console.warn('Marquage notified Firestore :', err);
+      const fullLabel = dateLabel && dueTime
+        ? `${dateLabel} · ${dueTime}`
+        : (dateLabel || dueTime);
+
+      let stateClass = 'due-upcoming';
+      if (!isDone && targetMs !== null) {
+        const diffMs = targetMs - now.getTime();
+        if (diffMs < 0) stateClass = 'due-overdue';
+        else if (diffMs <= 60 * 60 * 1000 || dueDate === todayStr) stateClass = 'due-soon';
       }
+
+      return { label: fullLabel, stateClass };
     }
 
     async function checkDueTaskNotifications() {
+      if (!notifPrefs.enabled) return;
       const nowMs = Date.now();
-      let hasVisualStatusChange = false;
+      let localDirty = false;
 
       for (const list of lists) {
         if (!list || !list.itemsMap) continue;
-        const items = Object.values(list.itemsMap);
-        for (const item of items) {
-          if (!item || item.done) continue;
-          if (!item.dueDate && !item.dueTime) continue;
+        const overdueToNotify = [];
 
+        Object.values(list.itemsMap).forEach((item) => {
+          if (!item || item.done || item.notified) return;
+          if (!item.dueDate && !item.dueTime) return;
           const targetMs = getDeadlineTimestampMs(item.dueDate, item.dueTime);
-          if (targetMs === null) continue;
+          if (targetMs !== null && nowMs >= targetMs) {
+            item.notified = true;
+            overdueToNotify.push(item);
+            localDirty = true;
+          }
+        });
 
-          if (nowMs >= targetMs && !item.notified) {
-            hasVisualStatusChange = true;
-            await markTaskAsNotified(list.id, item.id);
-            const timeSuffix = item.dueTime ? ` (${item.dueTime})` : '';
+        if (overdueToNotify.length > 0) {
+          if (currentUser && !isLocalMode) {
+            const payload = { updatedAt: serverTimestamp() };
+            overdueToNotify.forEach((it) => {
+              payload[`itemsMap.${it.id}.notified`] = true;
+            });
+            updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), payload).catch(() => {});
+          }
+
+          for (const it of overdueToNotify) {
+            const timeSuffix = it.dueTime ? ` (${it.dueTime})` : '';
             await dispatchSystemNotification(
               `Rappel · ${list.title}`,
-              `${item.text}${timeSuffix}`,
-              `task-${item.id}`
+              `${it.text}${timeSuffix}`,
+              `task-due-${it.id}`
             );
           }
         }
       }
 
-      if (hasVisualStatusChange) {
-        render();
+      if (localDirty && (!currentUser || isLocalMode)) {
+        saveLocalOfflineState();
+      }
+      if (localDirty) {
+        syncRemindersToIndexedDB();
       }
     }
-
-    function openNotifModal() {
-      const statusBox = document.getElementById('notifModalStatusBox');
-      const enabledCheck = document.getElementById('notifEnabledCheck');
-      const defaultHourInput = document.getElementById('notifDefaultHourInput');
-
-      enabledCheck.checked = notifPrefs.enabled;
-      defaultHourInput.value = notifPrefs.defaultHour || '09:00';
-
-      if (!isBrowserNotifSupported()) {
-        statusBox.className = 'auth-feedback error';
-        statusBox.textContent = 'Votre navigateur ne prend pas en charge les notifications système.';
-      } else if (Notification.permission === 'denied') {
-        statusBox.className = 'auth-feedback error';
-        statusBox.textContent = 'Les notifications sont bloquées pour ce site. Autorisez-les dans les paramètres de votre navigateur ou téléphone.';
-      } else if (Notification.permission === 'granted' && notifPrefs.enabled) {
-        statusBox.className = 'auth-feedback success';
-        statusBox.textContent = '✓ Notifications autorisées et actives sur cet appareil.';
-      } else {
-        statusBox.className = 'auth-feedback error';
-        statusBox.textContent = 'Notifications en attente d’autorisation. Activez la case ci-dessous pour les autoriser.';
-      }
-
-      document.getElementById('notifModal').classList.add('open');
-    }
-
-    function closeNotifModal() {
-      document.getElementById('notifModal').classList.remove('open');
-    }
-
-    function startNotificationScheduler() {
-      if (notifIntervalId) clearInterval(notifIntervalId);
-      notifIntervalId = setInterval(() => {
-        checkDueTaskNotifications();
-      }, 15000);
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          checkDueTaskNotifications();
-        }
-      });
-    }
     // =========================================================================
-    // FIN BLOC JS : GESTION DES ÉCHÉANCES (DATE/HEURE) & NOTIFICATIONS PWA
+    // FIN BLOC JS : ÉCHÉANCES (DATE/HEURE) & NOTIFICATIONS
     // =========================================================================
 
     // =========================================================================
-    // DÉBUT BLOC JS : CONVERSION ITEMS & STOCKAGE LOCAL / FIRESTORE TEMPS RÉEL
+    // DÉBUT BLOC JS : NORMALISATION DES LISTES & SYNCHRONISATION FIRESTORE
     // =========================================================================
-    function arrayToItemsMap(itemsArr) {
+    function normalizeItemsMap(rawData) {
       const map = {};
-      if (!Array.isArray(itemsArr)) return map;
-      itemsArr.forEach((item, index) => {
-        if (!item || typeof item !== 'object') return;
-        const id = item.id || uid('task');
-        map[id] = {
-          id,
-          text: String(item.text || ''),
-          done: Boolean(item.done),
-          tag: item.tag || item.category || getDefaultTagId(),
-          dueDate: String(item.dueDate || ''),
-          dueTime: String(item.dueTime || ''),
-          notified: Boolean(item.notified),
-          order: typeof item.order === 'number' ? item.order : index
-        };
-      });
+      if (rawData && rawData.itemsMap && typeof rawData.itemsMap === 'object') {
+        Object.entries(rawData.itemsMap).forEach(([key, val], idx) => {
+          if (!val || typeof val !== 'object') return;
+          const id = String(val.id || key);
+          map[id] = {
+            id,
+            text: String(val.text || '').trim(),
+            done: Boolean(val.done),
+            tag: String(val.tag || getDefaultTagId()),
+            dueDate: typeof val.dueDate === 'string' ? val.dueDate : '',
+            dueTime: typeof val.dueTime === 'string' ? val.dueTime : '',
+            notified: Boolean(val.notified),
+            order: typeof val.order === 'number' ? val.order : idx
+          };
+        });
+      } else if (rawData && Array.isArray(rawData.items)) {
+        rawData.items.forEach((val, idx) => {
+          if (!val || typeof val !== 'object') return;
+          const id = String(val.id || uid('item'));
+          map[id] = {
+            id,
+            text: String(val.text || '').trim(),
+            done: Boolean(val.done),
+            tag: String(val.tag || getDefaultTagId()),
+            dueDate: typeof val.dueDate === 'string' ? val.dueDate : '',
+            dueTime: typeof val.dueTime === 'string' ? val.dueTime : '',
+            notified: Boolean(val.notified),
+            order: typeof val.order === 'number' ? val.order : idx
+          };
+        });
+      }
       return map;
     }
 
-    function itemsMapToArray(list) {
-      if (!list) return [];
-      if (list.itemsMap && typeof list.itemsMap === 'object') {
-        return Object.values(list.itemsMap)
-          .filter(Boolean)
-          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-      }
-      if (Array.isArray(list.items)) {
-        return list.items.map((item, idx) => ({
-          id: item.id || uid('task'),
-          text: String(item.text || ''),
-          done: Boolean(item.done),
-          tag: item.tag || item.category || getDefaultTagId(),
-          dueDate: String(item.dueDate || ''),
-          dueTime: String(item.dueTime || ''),
-          notified: Boolean(item.notified),
-          order: typeof item.order === 'number' ? item.order : idx
-        }));
-      }
-      return [];
+    function getSortedItems(list) {
+      if (!list || !list.itemsMap) return [];
+      const arr = Object.values(list.itemsMap).sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+      if (!list.autoSort) return arr;
+      const todo = arr.filter((i) => !i.done);
+      const done = arr.filter((i) => i.done);
+      return [...todo, ...done];
     }
 
-    function extractTimestampMs(data) {
-      if (!data) return 0;
-      if (typeof data.createdAtMs === 'number') return data.createdAtMs;
-      if (data.createdAt && typeof data.createdAt.toMillis === 'function') {
-        return data.createdAt.toMillis();
-      }
-      if (typeof data.createdAt === 'number') return data.createdAt;
-      if (data.updatedAt && typeof data.updatedAt.toMillis === 'function') {
-        return data.updatedAt.toMillis();
-      }
-      return 0;
+    function saveLocalOfflineState() {
+      SafeStorage.setItem(LOCAL_OFFLINE_KEY, JSON.stringify({
+        lists,
+        activeListId
+      }));
     }
 
-    function getActiveList() {
-      if (!lists.length) return null;
-      let found = lists.find(l => l.id === activeListId);
-      if (!found) {
-        found = lists[0];
-        activeListId = found.id;
-      }
-      return found;
-    }
+    function loadLocalOfflineState() {
+      try {
+        const raw = SafeStorage.getItem(LOCAL_OFFLINE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.lists) && parsed.lists.length > 0) {
+            lists = parsed.lists.map((l, idx) => ({
+              id: l.id || uid('list'),
+              title: l.title || 'Ma liste',
+              autoSort: Boolean(l.autoSort),
+              createdAtMs: typeof l.createdAtMs === 'number' ? l.createdAtMs : idx,
+              itemsMap: normalizeItemsMap(l)
+            }));
+            activeListId = parsed.activeListId && lists.some((l) => l.id === parsed.activeListId)
+              ? parsed.activeListId
+              : lists[0].id;
+            return;
+          }
+        }
+      } catch (e) {}
 
-    function createDefaultListObject(title = 'Ma liste du jour') {
-      const id = uid('list');
-      return {
-        id,
-        title,
+      const defaultId = uid('list');
+      lists = [{
+        id: defaultId,
+        title: 'Ma liste du jour',
         autoSort: false,
         createdAtMs: Date.now(),
         itemsMap: {}
-      };
+      }];
+      activeListId = defaultId;
+      saveLocalOfflineState();
     }
 
-    function saveLocalState() {
-      const payload = {
-        activeListId,
-        lists: lists.map(l => ({
-          id: l.id,
-          title: l.title,
-          autoSort: Boolean(l.autoSort),
-          createdAtMs: l.createdAtMs || Date.now(),
-          itemsMap: l.itemsMap || arrayToItemsMap(l.items)
-        }))
-      };
-      SafeStorage.setItem(LOCAL_OFFLINE_KEY, JSON.stringify(payload));
-    }
-
-    function loadLocalState() {
-      loadLocalTags();
-      populateTagSelects(!hasUserPickedAddTag);
-
-      const raw = SafeStorage.getItem(LOCAL_OFFLINE_KEY);
-      if (raw) {
+    function detectLegacyLocalLists() {
+      const allKeys = [...LEGACY_LOCAL_KEYS, LOCAL_OFFLINE_KEY];
+      for (const k of allKeys) {
         try {
+          const raw = SafeStorage.getItem(k);
+          if (!raw) continue;
           const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.lists) && parsed.lists.length > 0) {
-            lists = parsed.lists.map(l => ({
-              id: l.id || uid('list'),
-              title: l.title || 'Liste sans titre',
-              autoSort: Boolean(l.autoSort),
-              createdAtMs: l.createdAtMs || Date.now(),
-              itemsMap: l.itemsMap || arrayToItemsMap(l.items)
-            }));
-            activeListId = parsed.activeListId || lists[0].id;
-            return;
+          const candidateLists = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.lists) ? parsed.lists : null);
+          if (candidateLists && candidateLists.length > 0) {
+            const hasContent = candidateLists.some((l) => {
+              const map = normalizeItemsMap(l);
+              return Object.keys(map).length > 0 || (l.title && l.title !== 'Ma liste du jour');
+            });
+            if (hasContent) return { key: k, lists: candidateLists };
           }
-        } catch (e) {
-          console.warn('Lecture état local impossible :', e);
-        }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    async function migrateLegacyListsToCloud() {
+      if (!currentUser || isLocalMode) return;
+      const found = detectLegacyLocalLists();
+      if (!found) {
+        document.getElementById('migrationBanner').classList.add('hidden');
+        return;
       }
 
-      const def = createDefaultListObject();
-      lists = [def];
-      activeListId = def.id;
-      saveLocalState();
+      setSyncBadge('syncing', 'Import...');
+      try {
+        const batch = writeBatch(db);
+        found.lists.forEach((l, idx) => {
+          const newId = uid('list');
+          const docRef = doc(db, 'users', currentUser.uid, 'lists', newId);
+          batch.set(docRef, {
+            title: String(l.title || 'Liste importée').trim(),
+            autoSort: Boolean(l.autoSort),
+            createdAtMs: Date.now() + idx,
+            itemsMap: normalizeItemsMap(l),
+            updatedAt: serverTimestamp()
+          });
+        });
+        await batch.commit();
+        LEGACY_LOCAL_KEYS.forEach((k) => SafeStorage.removeItem(k));
+        SafeStorage.removeItem(LOCAL_OFFLINE_KEY);
+        document.getElementById('migrationBanner').classList.add('hidden');
+        setSyncBadge('live', 'En direct');
+        showToast('Vos listes locales ont été importées dans votre compte !');
+      } catch (err) {
+        console.error('Erreur migration locale :', err);
+        setSyncBadge('offline', 'Erreur sync');
+        showToast(`Erreur d'import : ${translateFirebaseError(err)}`);
+      }
     }
 
-    function stopFirestoreSync() {
-      if (unsubscribeLists) {
+    function stopRealtimeSync() {
+      if (typeof unsubscribeLists === 'function') {
         unsubscribeLists();
         unsubscribeLists = null;
       }
-      if (unsubscribeTags) {
+      if (typeof unsubscribeTags === 'function') {
         unsubscribeTags();
         unsubscribeTags = null;
       }
@@ -3045,622 +3407,629 @@
       recentlyUpdatedIds.clear();
     }
 
-    function startFirestoreSync(user) {
-      stopFirestoreSync();
-      loadLocalTags();
-      populateTagSelects(!hasUserPickedAddTag);
-      setSyncStatus('syncing', 'Connexion...');
+    function startRealtimeSync(user) {
+      stopRealtimeSync();
+      setSyncBadge('syncing', 'Synchro...');
 
-      // 1. Écoute temps réel du document dédié aux types personnalisés (ID valide sans __)
+      const tagsDocRef = doc(db, 'users', user.uid, 'lists', USER_TAGS_DOC_ID);
       unsubscribeTags = onSnapshot(
-        getUserTagsDoc(user.uid),
-        { includeMetadataChanges: true },
-        (docSnap) => {
-          if (!docSnap.exists()) return;
-          const data = docSnap.data();
-          if (Array.isArray(data.tags) && data.tags.length > 0) {
-            const incomingTs = Number(data.tagsUpdatedAt || 0);
-            if (incomingTs >= lastTagsTimestamp || !docSnap.metadata.hasPendingWrites) {
-              if (incomingTs > 0) lastTagsTimestamp = incomingTs;
-              userTags = normalizeTagsArray(data.tags);
-              saveLocalTags();
-              populateTagSelects(!hasUserPickedAddTag);
-              render();
-              if (document.getElementById('tagsManagerModal').classList.contains('open')) {
-                renderTagsManagerList();
-              }
+        tagsDocRef,
+        (snap) => {
+          if (snap.exists()) {
+            const d = snap.data() || {};
+            if (Array.isArray(d.tags)) {
+              applyRemoteTagsIfNewer(d.tags, d.tagsUpdatedAt);
             }
           }
         },
         (err) => {
-          console.warn('Erreur listener types Firestore :', err);
+          console.warn('Listener types Firestore :', err);
         }
       );
 
-      // 2. Écoute temps réel de TOUTES les listes de l'utilisateur
-      const listsCol = collection(db, 'users', user.uid, 'lists');
-
+      const listsColRef = collection(db, 'users', user.uid, 'lists');
       unsubscribeLists = onSnapshot(
-        listsCol,
-        { includeMetadataChanges: true },
+        listsColRef,
         async (snapshot) => {
-          const isFromCache = snapshot.metadata.fromCache;
-          const hasPending = snapshot.metadata.hasPendingWrites;
-
-          if (hasPending) {
-            setSyncStatus('syncing', 'Synchro...');
-          } else if (isFromCache && !navigator.onLine) {
-            setSyncStatus('offline', 'Hors-ligne');
+          if (snapshot.metadata.fromCache && !navigator.onLine) {
+            setSyncBadge('offline', 'Hors-ligne');
           } else {
-            setSyncStatus('live', 'En direct');
+            setSyncBadge('live', 'En direct');
           }
 
-          const nextLists = [];
-          let newestReplicatedTags = null;
-          let newestReplicatedTs = lastTagsTimestamp;
+          const fetchedLists = [];
+          let newestTagsSnapshot = null;
+          let newestTagsTs = 0;
 
           snapshot.forEach((docSnap) => {
-            if (docSnap.id === USER_TAGS_DOC_ID || docSnap.id === '__user_tags__') return;
+            if (
+              docSnap.id === USER_TAGS_DOC_ID ||
+              docSnap.id === '__user_tags__' ||
+              docSnap.id.startsWith('system_device_')
+            ) {
+              return;
+            }
             const data = docSnap.data() || {};
-            if (data.isSystemTagsDoc) return;
+            if (data.isSystemTagsDoc || data.isDeviceTokenDoc) return;
 
-            if (Array.isArray(data.userTags) && data.userTags.length > 0) {
-              const repTs = Number(data.tagsUpdatedAt || 0);
-              if (repTs > newestReplicatedTs) {
-                newestReplicatedTs = repTs;
-                newestReplicatedTags = data.userTags;
-              }
+            if (Array.isArray(data.tagsSnapshot) && Number(data.tagsUpdatedAt || 0) >= newestTagsTs) {
+              newestTagsTs = Number(data.tagsUpdatedAt || 0);
+              newestTagsSnapshot = data.tagsSnapshot;
             }
 
-            const itemsMap = data.itemsMap && typeof data.itemsMap === 'object'
-              ? data.itemsMap
-              : arrayToItemsMap(data.items);
-
-            // Détection des tâches modifiées depuis un autre appareil pour le flash visuel
-            if (!isFromCache && !hasPending) {
-              Object.values(itemsMap).forEach((item) => {
-                if (!item || !item.id) return;
-                const sig = `${item.text}|${item.done}|${item.tag}|${item.dueDate || ''}|${item.dueTime || ''}|${item.order}`;
-                const prevSig = knownItemStates.get(item.id);
-                if (prevSig !== undefined && prevSig !== sig) {
-                  recentlyUpdatedIds.add(item.id);
-                  setTimeout(() => {
-                    recentlyUpdatedIds.delete(item.id);
-                  }, 1500);
-                }
-                knownItemStates.set(item.id, sig);
-              });
-            } else {
-              Object.values(itemsMap).forEach((item) => {
-                if (item && item.id) {
-                  knownItemStates.set(item.id, `${item.text}|${item.done}|${item.tag}|${item.dueDate || ''}|${item.dueTime || ''}|${item.order}`);
-                }
-              });
-            }
-
-            nextLists.push({
+            const itemsMap = normalizeItemsMap(data);
+            fetchedLists.push({
               id: docSnap.id,
-              title: data.title || 'Liste sans titre',
+              title: String(data.title || 'Sans titre'),
               autoSort: Boolean(data.autoSort),
-              createdAtMs: extractTimestampMs(data),
-              itemsMap
+              createdAtMs: typeof data.createdAtMs === 'number' ? data.createdAtMs : 0,
+              itemsMap,
+              hadLegacyArray: !data.itemsMap && Array.isArray(data.items)
             });
           });
 
-          // Tri côté client (les anciennes listes sans timestamp sont placées en premier)
-          nextLists.sort((a, b) => (a.createdAtMs - b.createdAtMs) || a.title.localeCompare(b.title));
-
-          if (newestReplicatedTags) {
-            lastTagsTimestamp = newestReplicatedTs;
-            userTags = normalizeTagsArray(newestReplicatedTags);
-            saveLocalTags();
-            populateTagSelects(!hasUserPickedAddTag);
-            if (document.getElementById('tagsManagerModal').classList.contains('open')) {
-              renderTagsManagerList();
-            }
+          if (newestTagsSnapshot) {
+            applyRemoteTagsIfNewer(newestTagsSnapshot, newestTagsTs);
           }
 
-          // Création d'une liste vierge uniquement si le serveur confirme 0 liste existante
-          if (nextLists.length === 0 && !isFromCache && !isCreatingDefaultList) {
-            isCreatingDefaultList = true;
+          if (fetchedLists.length === 0 && !snapshot.metadata.fromCache && !isInitialBootstrapping) {
+            isInitialBootstrapping = true;
             try {
-              const def = createDefaultListObject('Ma liste du jour');
-              await setDoc(doc(db, 'users', user.uid, 'lists', def.id), {
-                title: def.title,
+              const firstId = uid('list');
+              await setDoc(doc(db, 'users', user.uid, 'lists', firstId), {
+                title: 'Ma liste du jour',
                 autoSort: false,
-                createdAtMs: def.createdAtMs,
+                createdAtMs: Date.now(),
                 itemsMap: {},
-                userTags: userTags.map(t => ({
-                  id: t.id,
-                  label: t.label,
-                  color: t.color,
-                  isDefault: Boolean(t.isDefault)
-                })),
-                tagsUpdatedAt: lastTagsTimestamp || Date.now(),
                 updatedAt: serverTimestamp()
               });
+            } catch (e) {
+              console.error('Erreur création liste initiale :', e);
             } finally {
-              isCreatingDefaultList = false;
+              isInitialBootstrapping = false;
             }
             return;
           }
 
-          lists = nextLists;
-          if (!lists.some(l => l.id === activeListId) && lists.length > 0) {
-            const nonEmpty = lists.find(l => Object.keys(l.itemsMap || {}).length > 0);
-            activeListId = nonEmpty ? nonEmpty.id : lists[0].id;
+          fetchedLists.sort((a, b) => (a.createdAtMs - b.createdAtMs) || a.title.localeCompare(b.title));
+
+          // Détecter les tâches modifiées depuis un autre terminal pour le flash visuel
+          const isFirstLoad = knownItemStates.size === 0;
+          const nextKnown = new Map();
+          fetchedLists.forEach((l) => {
+            Object.values(l.itemsMap).forEach((it) => {
+              const sig = `${it.text}|${it.done}|${it.tag}|${it.dueDate || ''}|${it.dueTime || ''}|${it.order}`;
+              nextKnown.set(it.id, sig);
+              if (!isFirstLoad && knownItemStates.has(it.id) && knownItemStates.get(it.id) !== sig) {
+                recentlyUpdatedIds.add(it.id);
+                setTimeout(() => recentlyUpdatedIds.delete(it.id), 1500);
+              }
+            });
+          });
+          knownItemStates.clear();
+          nextKnown.forEach((v, k) => knownItemStates.set(k, v));
+
+          // Migration silencieuse de l'ancien format items[] vers itemsMap{}
+          fetchedLists.forEach((l) => {
+            if (l.hadLegacyArray) {
+              updateDoc(doc(db, 'users', user.uid, 'lists', l.id), {
+                itemsMap: l.itemsMap,
+                items: deleteField(),
+                updatedAt: serverTimestamp()
+              }).catch(() => {});
+            }
+          });
+
+          lists = fetchedLists;
+          if (!activeListId || !lists.some((l) => l.id === activeListId)) {
+            activeListId = lists[0] ? lists[0].id : null;
           }
+
           render();
+          syncRemindersToIndexedDB();
           checkDueTaskNotifications();
         },
         (err) => {
-          console.error('Erreur synchronisation Firestore :', err);
-          setSyncStatus('offline', 'Erreur sync');
-          showToast('Erreur de synchronisation avec la base de données.');
+          console.error('Erreur temps réel Firestore :', err);
+          setSyncBadge('offline', 'Erreur sync');
+          showToast(`Erreur synchronisation : ${translateFirebaseError(err)}`);
         }
       );
     }
     // =========================================================================
-    // FIN BLOC JS : CONVERSION ITEMS & STOCKAGE LOCAL / FIRESTORE TEMPS RÉEL
+    // FIN BLOC JS : NORMALISATION DES LISTES & SYNCHRONISATION FIRESTORE
     // =========================================================================
 
     // =========================================================================
-    // DÉBUT BLOC JS : OPÉRATIONS ATOMIQUES SUR LES LISTES & LES TÂCHES
+    // DÉBUT BLOC JS : OPÉRATIONS CRUD SUR LES LISTES ET LES TÂCHES
     // =========================================================================
-    async function createListInStore(title, initialItemsMap = {}) {
+    function getActiveList() {
+      return lists.find((l) => l.id === activeListId) || lists[0] || null;
+    }
+
+    async function createNewList(title, initialItemsMap = {}) {
       const cleanTitle = String(title || '').trim();
-      if (!cleanTitle) return null;
-
-      const newList = {
-        id: uid('list'),
+      if (!cleanTitle) return;
+      const newId = uid('list');
+      const nowMs = Date.now();
+      const newListObj = {
+        id: newId,
         title: cleanTitle,
         autoSort: false,
-        createdAtMs: Date.now(),
+        createdAtMs: nowMs,
         itemsMap: initialItemsMap
       };
 
-      lists.push(newList);
-      activeListId = newList.id;
-      render();
-
+      activeListId = newId;
       if (!currentUser || isLocalMode) {
-        saveLocalState();
-        return newList;
-      }
-
-      setSyncStatus('syncing', 'Synchro...');
-      try {
-        await setDoc(doc(db, 'users', currentUser.uid, 'lists', newList.id), {
-          title: newList.title,
-          autoSort: false,
-          createdAtMs: newList.createdAtMs,
-          itemsMap: newList.itemsMap,
-          userTags: userTags.map(t => ({
-            id: t.id,
-            label: t.label,
-            color: t.color,
-            isDefault: Boolean(t.isDefault)
-          })),
-          tagsUpdatedAt: lastTagsTimestamp || Date.now(),
-          updatedAt: serverTimestamp()
-        });
-      } catch (err) {
-        console.error('Erreur création liste :', err);
-        showToast('Impossible d’enregistrer la nouvelle liste.');
-      }
-      return newList;
-    }
-
-    async function renameListInStore(listId, newTitle) {
-      const clean = String(newTitle || '').trim();
-      if (!clean) return;
-      const target = lists.find(l => l.id === listId);
-      if (!target || target.title === clean) return;
-
-      target.title = clean;
-      render();
-
-      if (!currentUser || isLocalMode) {
-        saveLocalState();
+        lists.push(newListObj);
+        saveLocalOfflineState();
+        render();
+        syncRemindersToIndexedDB();
+        showToast(`Liste « ${cleanTitle} » créée.`);
         return;
       }
 
-      setSyncStatus('syncing', 'Synchro...');
+      setSyncBadge('syncing', 'Synchro...');
       try {
-        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', listId), {
-          title: clean,
+        await setDoc(doc(db, 'users', currentUser.uid, 'lists', newId), {
+          title: cleanTitle,
+          autoSort: false,
+          createdAtMs: nowMs,
+          itemsMap: initialItemsMap,
           updatedAt: serverTimestamp()
         });
+        setSyncBadge('live', 'En direct');
+        showToast(`Liste « ${cleanTitle} » créée.`);
       } catch (err) {
-        console.error('Erreur renommage liste :', err);
-        showToast('Erreur lors du renommage.');
+        setSyncBadge('offline', 'Erreur sync');
+        showToast(`Erreur : ${translateFirebaseError(err)}`);
       }
     }
 
-    async function duplicateListInStore(sourceList) {
-      if (!sourceList) return;
-      const items = itemsMapToArray(sourceList);
+    async function renameActiveList(newTitle) {
+      const list = getActiveList();
+      const clean = String(newTitle || '').trim();
+      if (!list || !clean || clean === list.title) return;
+
+      list.title = clean;
+      render();
+
+      if (!currentUser || isLocalMode) {
+        saveLocalOfflineState();
+        showToast('Liste renommée.');
+        return;
+      }
+
+      setSyncBadge('syncing', 'Synchro...');
+      try {
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), {
+          title: clean,
+          updatedAt: serverTimestamp()
+        });
+        setSyncBadge('live', 'En direct');
+        showToast('Liste renommée.');
+      } catch (err) {
+        setSyncBadge('offline', 'Erreur sync');
+        showToast(`Erreur : ${translateFirebaseError(err)}`);
+      }
+    }
+
+    async function duplicateActiveList() {
+      const list = getActiveList();
+      if (!list) return;
       const clonedMap = {};
-      items.forEach((it, idx) => {
-        const nid = uid('task');
-        clonedMap[nid] = {
-          id: nid,
+      Object.values(list.itemsMap).forEach((it, idx) => {
+        const newItemId = uid('item');
+        clonedMap[newItemId] = {
+          id: newItemId,
           text: it.text,
           done: false,
           tag: it.tag,
           dueDate: it.dueDate || '',
           dueTime: it.dueTime || '',
           notified: false,
-          order: idx
+          order: typeof it.order === 'number' ? it.order : idx
         };
       });
-      await createListInStore(`${sourceList.title} (copie)`, clonedMap);
-      showToast('Liste dupliquée.');
+      await createNewList(`${list.title} (copie)`, clonedMap);
     }
 
-    async function deleteListInStore(listId) {
-      const idx = lists.findIndex(l => l.id === listId);
-      if (idx === -1) return;
-
-      lists.splice(idx, 1);
-
-      if (!currentUser || isLocalMode) {
-        if (lists.length === 0) {
-          const fallback = createDefaultListObject('Ma liste du jour');
-          lists.push(fallback);
-        }
-        activeListId = lists[Math.min(idx, lists.length - 1)].id;
-        saveLocalState();
-        render();
-        showToast('Liste supprimée.');
-        return;
-      }
-
-      if (lists.length > 0) {
-        activeListId = lists[Math.min(idx, lists.length - 1)].id;
-        render();
-      }
-
-      setSyncStatus('syncing', 'Synchro...');
-      try {
-        await deleteDoc(doc(db, 'users', currentUser.uid, 'lists', listId));
-        showToast('Liste supprimée.');
-      } catch (err) {
-        console.error('Erreur suppression liste :', err);
-        showToast('Erreur lors de la suppression de la liste.');
-      }
-    }
-
-    async function addTaskToStore(text, tagId, rawDueDate = '', rawDueTime = '') {
-      const clean = String(text || '').trim();
-      if (!clean) return;
+    async function deleteActiveList() {
       const list = getActiveList();
       if (!list) return;
 
-      const currentItems = itemsMapToArray(list);
-      const maxOrder = currentItems.reduce((m, it) => Math.max(m, it.order ?? 0), -1);
-      const taskId = uid('task');
-      const validTagId = userTags.some(t => t.id === tagId) ? tagId : getDefaultTagId();
-      const { dueDate, dueTime } = normalizeDeadline(rawDueDate, rawDueTime);
+      const confirmed = await openCustomModal({
+        title: `Supprimer la liste « ${list.title} » ?`,
+        desc: 'Cette action est définitive et supprimera toutes les tâches de cette liste.',
+        confirmText: 'Supprimer définitivement',
+        isDanger: true
+      });
+      if (!confirmed) return;
 
-      const newTask = {
-        id: taskId,
-        text: clean,
-        done: false,
-        tag: validTagId,
-        dueDate,
-        dueTime,
-        notified: false,
-        order: maxOrder + 1
-      };
-
-      if (!list.itemsMap) list.itemsMap = {};
-      list.itemsMap[taskId] = newTask;
-      knownItemStates.set(taskId, `${newTask.text}|${newTask.done}|${newTask.tag}|${dueDate}|${dueTime}|${newTask.order}`);
-      render();
-
-      if (dueDate || dueTime) {
-        maybePromptNotifBanner(true);
-        checkDueTaskNotifications();
-      }
+      const deletedId = list.id;
+      lists = lists.filter((l) => l.id !== deletedId);
 
       if (!currentUser || isLocalMode) {
-        saveLocalState();
+        if (lists.length === 0) {
+          const fallbackId = uid('list');
+          lists.push({
+            id: fallbackId,
+            title: 'Ma liste du jour',
+            autoSort: false,
+            createdAtMs: Date.now(),
+            itemsMap: {}
+          });
+        }
+        activeListId = lists[0].id;
+        saveLocalOfflineState();
+        render();
+        syncRemindersToIndexedDB();
+        showToast('Liste supprimée.');
         return;
       }
 
-      setSyncStatus('syncing', 'Synchro...');
+      setSyncBadge('syncing', 'Synchro...');
       try {
-        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), {
-          [`itemsMap.${taskId}`]: newTask,
-          updatedAt: serverTimestamp()
-        });
+        await deleteDoc(doc(db, 'users', currentUser.uid, 'lists', deletedId));
+        setSyncBadge('live', 'En direct');
+        showToast('Liste supprimée.');
       } catch (err) {
-        console.error('Erreur ajout tâche :', err);
-        showToast('Erreur lors de l’ajout de la tâche.');
+        setSyncBadge('offline', 'Erreur sync');
+        showToast(`Erreur suppression : ${translateFirebaseError(err)}`);
       }
     }
 
-    async function toggleTaskDoneInStore(taskId, done) {
+    async function addTaskToActiveList(text, tagId, dueDate = '', dueTime = '') {
       const list = getActiveList();
-      if (!list || !list.itemsMap || !list.itemsMap[taskId]) return;
+      const cleanText = String(text || '').trim();
+      if (!list || !cleanText) return;
+
+      const existingOrders = Object.values(list.itemsMap).map((i) => i.order ?? 0);
+      const nextOrder = existingOrders.length > 0 ? Math.max(...existingOrders) + 1 : 0;
+      const itemId = uid('item');
+      const finalDate = (dueDate || dueTime) ? (dueDate || getTodayDateStr()) : '';
+      const finalTime = dueTime || '';
+
+      const newItem = {
+        id: itemId,
+        text: cleanText,
+        done: false,
+        tag: tagId || getDefaultTagId(),
+        dueDate: finalDate,
+        dueTime: finalTime,
+        notified: false,
+        order: nextOrder
+      };
+
+      list.itemsMap[itemId] = newItem;
+      knownItemStates.set(itemId, `${newItem.text}|${newItem.done}|${newItem.tag}|${newItem.dueDate}|${newItem.dueTime}|${newItem.order}`);
+      render();
+
+      if (finalDate || finalTime) {
+        maybePromptNotifBanner(true);
+        checkDueTaskNotifications();
+      }
+      syncRemindersToIndexedDB();
+
+      if (!currentUser || isLocalMode) {
+        saveLocalOfflineState();
+        return;
+      }
+
+      setSyncBadge('syncing', 'Synchro...');
+      try {
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), {
+          [`itemsMap.${itemId}`]: newItem,
+          updatedAt: serverTimestamp()
+        });
+        setSyncBadge('live', 'En direct');
+      } catch (err) {
+        setSyncBadge('offline', 'Erreur sync');
+        showToast(`Erreur ajout : ${translateFirebaseError(err)}`);
+      }
+    }
+
+    async function toggleTaskDone(taskId, done) {
+      const list = getActiveList();
+      if (!list || !list.itemsMap[taskId]) return;
 
       const item = list.itemsMap[taskId];
       item.done = Boolean(done);
       knownItemStates.set(taskId, `${item.text}|${item.done}|${item.tag}|${item.dueDate || ''}|${item.dueTime || ''}|${item.order}`);
       render();
+      syncRemindersToIndexedDB();
 
       if (!currentUser || isLocalMode) {
-        saveLocalState();
+        saveLocalOfflineState();
         return;
       }
 
-      setSyncStatus('syncing', 'Synchro...');
+      setSyncBadge('syncing', 'Synchro...');
       try {
         await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), {
-          [`itemsMap.${taskId}.done`]: item.done,
+          [`itemsMap.${taskId}.done`]: Boolean(done),
           updatedAt: serverTimestamp()
         });
+        setSyncBadge('live', 'En direct');
       } catch (err) {
-        console.error('Erreur coche tâche :', err);
+        setSyncBadge('offline', 'Erreur sync');
+        showToast(`Erreur : ${translateFirebaseError(err)}`);
       }
     }
 
-    async function updateTaskInStore(taskId, newText, newTagId, rawDueDate = '', rawDueTime = '') {
-      const clean = String(newText || '').trim();
-      if (!clean) return;
+    async function updateTaskDetails(taskId, newText, newTagId, newDueDate = '', newDueTime = '') {
       const list = getActiveList();
-      if (!list || !list.itemsMap || !list.itemsMap[taskId]) return;
+      const cleanText = String(newText || '').trim();
+      if (!list || !list.itemsMap[taskId] || !cleanText) return;
 
       const item = list.itemsMap[taskId];
-      const { dueDate, dueTime } = normalizeDeadline(rawDueDate, rawDueTime);
-      const deadlineChanged = (item.dueDate || '') !== dueDate || (item.dueTime || '') !== dueTime;
+      const finalDate = (newDueDate || newDueTime) ? (newDueDate || getTodayDateStr()) : '';
+      const finalTime = newDueTime || '';
+      const scheduleChanged = (item.dueDate || '') !== finalDate || (item.dueTime || '') !== finalTime;
 
-      item.text = clean;
-      if (userTags.some(t => t.id === newTagId)) {
-        item.tag = newTagId;
-      }
-      item.dueDate = dueDate;
-      item.dueTime = dueTime;
-      if (deadlineChanged) {
-        item.notified = false;
-      }
+      item.text = cleanText;
+      item.tag = newTagId || item.tag;
+      item.dueDate = finalDate;
+      item.dueTime = finalTime;
+      if (scheduleChanged) item.notified = false;
 
-      knownItemStates.set(taskId, `${item.text}|${item.done}|${item.tag}|${dueDate}|${dueTime}|${item.order}`);
       editingTaskId = null;
+      knownItemStates.set(taskId, `${item.text}|${item.done}|${item.tag}|${item.dueDate}|${item.dueTime}|${item.order}`);
       render();
 
-      if (dueDate || dueTime) {
+      if (finalDate || finalTime) {
         maybePromptNotifBanner(true);
         checkDueTaskNotifications();
       }
+      syncRemindersToIndexedDB();
 
       if (!currentUser || isLocalMode) {
-        saveLocalState();
+        saveLocalOfflineState();
         return;
       }
 
-      setSyncStatus('syncing', 'Synchro...');
+      setSyncBadge('syncing', 'Synchro...');
       try {
-        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), {
-          [`itemsMap.${taskId}.text`]: item.text,
+        const updatePayload = {
+          [`itemsMap.${taskId}.text`]: cleanText,
           [`itemsMap.${taskId}.tag`]: item.tag,
-          [`itemsMap.${taskId}.dueDate`]: item.dueDate,
-          [`itemsMap.${taskId}.dueTime`]: item.dueTime,
-          [`itemsMap.${taskId}.notified`]: Boolean(item.notified),
+          [`itemsMap.${taskId}.dueDate`]: finalDate,
+          [`itemsMap.${taskId}.dueTime`]: finalTime,
           updatedAt: serverTimestamp()
-        });
+        };
+        if (scheduleChanged) {
+          updatePayload[`itemsMap.${taskId}.notified`] = false;
+        }
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), updatePayload);
+        setSyncBadge('live', 'En direct');
       } catch (err) {
-        console.error('Erreur modification tâche :', err);
-        showToast('Erreur lors de la modification.');
+        setSyncBadge('offline', 'Erreur sync');
+        showToast(`Erreur modification : ${translateFirebaseError(err)}`);
       }
     }
 
-    async function deleteTaskInStore(taskId) {
+    async function deleteTask(taskId) {
       const list = getActiveList();
-      if (!list || !list.itemsMap || !list.itemsMap[taskId]) return;
+      if (!list || !list.itemsMap[taskId]) return;
 
       delete list.itemsMap[taskId];
       knownItemStates.delete(taskId);
       if (editingTaskId === taskId) editingTaskId = null;
       render();
+      syncRemindersToIndexedDB();
 
       if (!currentUser || isLocalMode) {
-        saveLocalState();
+        saveLocalOfflineState();
         return;
       }
 
-      setSyncStatus('syncing', 'Synchro...');
+      setSyncBadge('syncing', 'Synchro...');
       try {
         await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), {
           [`itemsMap.${taskId}`]: deleteField(),
           updatedAt: serverTimestamp()
         });
+        setSyncBadge('live', 'En direct');
       } catch (err) {
-        console.error('Erreur suppression tâche :', err);
-        showToast('Erreur lors de la suppression.');
+        setSyncBadge('offline', 'Erreur sync');
+        showToast(`Erreur suppression : ${translateFirebaseError(err)}`);
       }
     }
 
-    async function reorderTasksInStore(orderedItems) {
+    async function reorderTasks(orderedIds) {
       const list = getActiveList();
-      if (!list || !list.itemsMap) return;
+      if (!list) return;
 
-      const updates = {};
-      orderedItems.forEach((it, idx) => {
-        if (list.itemsMap[it.id]) {
-          list.itemsMap[it.id].order = idx;
-          knownItemStates.set(it.id, `${it.text}|${it.done}|${it.tag}|${it.dueDate || ''}|${it.dueTime || ''}|${idx}`);
-          updates[`itemsMap.${it.id}.order`] = idx;
+      const payload = { updatedAt: serverTimestamp() };
+      orderedIds.forEach((id, idx) => {
+        if (list.itemsMap[id]) {
+          list.itemsMap[id].order = idx;
+          payload[`itemsMap.${id}.order`] = idx;
         }
       });
       render();
 
       if (!currentUser || isLocalMode) {
-        saveLocalState();
+        saveLocalOfflineState();
         return;
       }
 
-      if (Object.keys(updates).length === 0) return;
-      updates.updatedAt = serverTimestamp();
-
-      setSyncStatus('syncing', 'Synchro...');
+      setSyncBadge('syncing', 'Synchro...');
       try {
-        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), updates);
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), payload);
+        setSyncBadge('live', 'En direct');
       } catch (err) {
-        console.error('Erreur réorganisation tâches :', err);
+        setSyncBadge('offline', 'Erreur sync');
       }
     }
 
-    async function bulkUpdateTasksInStore(action) {
+    async function setAllTasksDone(doneState) {
       const list = getActiveList();
-      if (!list || !list.itemsMap) return;
-      const items = itemsMapToArray(list);
-      if (!items.length) return;
+      if (!list) return;
+      const ids = Object.keys(list.itemsMap);
+      if (ids.length === 0) return;
 
-      const updates = {};
-      if (action === 'checkAll') {
-        items.forEach(it => {
-          if (!it.done) {
-            list.itemsMap[it.id].done = true;
-            updates[`itemsMap.${it.id}.done`] = true;
-          }
-        });
-      } else if (action === 'uncheckAll') {
-        items.forEach(it => {
-          if (it.done) {
-            list.itemsMap[it.id].done = false;
-            updates[`itemsMap.${it.id}.done`] = false;
-          }
-        });
-      } else if (action === 'deleteCompleted') {
-        items.forEach(it => {
-          if (it.done) {
-            delete list.itemsMap[it.id];
-            knownItemStates.delete(it.id);
-            updates[`itemsMap.${it.id}`] = deleteField();
-          }
-        });
+      const payload = { updatedAt: serverTimestamp() };
+      ids.forEach((id) => {
+        list.itemsMap[id].done = doneState;
+        payload[`itemsMap.${id}.done`] = doneState;
+      });
+      render();
+      syncRemindersToIndexedDB();
+
+      if (!currentUser || isLocalMode) {
+        saveLocalOfflineState();
+        return;
       }
 
+      setSyncBadge('syncing', 'Synchro...');
+      try {
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), payload);
+        setSyncBadge('live', 'En direct');
+      } catch (err) {
+        setSyncBadge('offline', 'Erreur sync');
+      }
+    }
+
+    async function deleteCompletedTasks() {
+      const list = getActiveList();
+      if (!list) return;
+      const completedIds = Object.keys(list.itemsMap).filter((id) => list.itemsMap[id].done);
+      if (completedIds.length === 0) {
+        showToast('Aucune tâche cochée à supprimer.');
+        return;
+      }
+
+      const payload = { updatedAt: serverTimestamp() };
+      completedIds.forEach((id) => {
+        delete list.itemsMap[id];
+        knownItemStates.delete(id);
+        payload[`itemsMap.${id}`] = deleteField();
+      });
+      render();
+      syncRemindersToIndexedDB();
+      showToast(`${completedIds.length} tâche(s) supprimée(s).`);
+
+      if (!currentUser || isLocalMode) {
+        saveLocalOfflineState();
+        return;
+      }
+
+      setSyncBadge('syncing', 'Synchro...');
+      try {
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), payload);
+        setSyncBadge('live', 'En direct');
+      } catch (err) {
+        setSyncBadge('offline', 'Erreur sync');
+      }
+    }
+
+    async function toggleAutoSort(enabled) {
+      const list = getActiveList();
+      if (!list) return;
+      list.autoSort = Boolean(enabled);
       render();
 
       if (!currentUser || isLocalMode) {
-        saveLocalState();
+        saveLocalOfflineState();
         return;
       }
 
-      if (Object.keys(updates).length === 0) return;
-      updates.updatedAt = serverTimestamp();
-
-      setSyncStatus('syncing', 'Synchro...');
+      setSyncBadge('syncing', 'Synchro...');
       try {
-        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), updates);
+        await updateDoc(doc(db, 'users', currentUser.uid, 'lists', list.id), {
+          autoSort: Boolean(enabled),
+          updatedAt: serverTimestamp()
+        });
+        setSyncBadge('live', 'En direct');
       } catch (err) {
-        console.error('Erreur action groupée :', err);
-        showToast('Erreur lors de la mise à jour groupée.');
+        setSyncBadge('offline', 'Erreur sync');
       }
     }
     // =========================================================================
-    // FIN BLOC JS : OPÉRATIONS ATOMIQUES SUR LES LISTES & LES TÂCHES
+    // FIN BLOC JS : OPÉRATIONS CRUD SUR LES LISTES ET LES TÂCHES
     // =========================================================================
 
     // =========================================================================
-    // DÉBUT BLOC JS : RENDU DE L'INTERFACE PRINCIPALE
+    // DÉBUT BLOC JS : RENDU DE L'INTERFACE UTILISATEUR
     // =========================================================================
-    function render() {
-      const listSelect = document.getElementById('listSelect');
+    function renderListSelect() {
+      const selectEl = document.getElementById('listSelect');
+      if (!selectEl) return;
+      selectEl.innerHTML = '';
+
+      lists.forEach((list) => {
+        const items = Object.values(list.itemsMap || {});
+        const doneCount = items.filter((i) => i.done).length;
+        const opt = document.createElement('option');
+        opt.value = list.id;
+        opt.textContent = `${list.title} (${doneCount}/${items.length})`;
+        if (list.id === activeListId) opt.selected = true;
+        selectEl.appendChild(opt);
+      });
+    }
+
+    function renderHeaderAndProgress(list) {
       const titleWrapper = document.getElementById('listTitleWrapper');
       const progressText = document.getElementById('progressText');
       const progressPct = document.getElementById('progressPct');
       const progressFill = document.getElementById('progressFill');
       const autoBottomCheck = document.getElementById('moveCompletedBottomCheck');
-      const taskListEl = document.getElementById('taskList');
 
-      if (!listSelect || !titleWrapper || !taskListEl) return;
+      if (!list) return;
 
-      const activeList = getActiveList();
-
-      // 1. Menu déroulant des listes
-      listSelect.innerHTML = '';
-      lists.forEach((l) => {
-        const lItems = itemsMapToArray(l);
-        const doneCount = lItems.filter(i => i.done).length;
-        const opt = document.createElement('option');
-        opt.value = l.id;
-        opt.textContent = `${l.title} (${doneCount}/${lItems.length})`;
-        listSelect.appendChild(opt);
-      });
-      if (activeList) {
-        listSelect.value = activeList.id;
-      }
-
-      if (!activeList) {
-        titleWrapper.innerHTML = '';
-        taskListEl.innerHTML = '<li class="empty-msg">Aucune liste disponible.</li>';
-        return;
-      }
-
-      // 2. Titre de la liste active
       titleWrapper.innerHTML = '';
-      const titleEl = document.createElement('h2');
-      titleEl.className = 'list-title';
-      titleEl.textContent = activeList.title;
-      titleEl.title = 'Cliquer pour renommer';
-      titleEl.addEventListener('click', async () => {
-        const res = await openModal({
+      const h2 = document.createElement('h2');
+      h2.className = 'list-title';
+      h2.textContent = list.title;
+      h2.title = 'Cliquer pour renommer la liste';
+      h2.addEventListener('click', async () => {
+        const newName = await openCustomModal({
           title: 'Renommer la liste',
           showInput: true,
-          defaultValue: activeList.title,
+          defaultValue: list.title,
           placeholder: 'Nom de la liste...',
           confirmText: 'Enregistrer'
         });
-        if (typeof res === 'string' && res.trim()) {
-          await renameListInStore(activeList.id, res);
-          showToast('Liste renommée.');
-        }
+        if (newName) renameActiveList(newName);
       });
-      titleWrapper.appendChild(titleEl);
+      titleWrapper.appendChild(h2);
 
-      // 3. Barre de progression
-      const allItems = itemsMapToArray(activeList);
-      const total = allItems.length;
-      const doneTotal = allItems.filter(i => i.done).length;
-      const pct = total === 0 ? 0 : Math.round((doneTotal / total) * 100);
-      progressText.textContent = `${doneTotal} / ${total} ${doneTotal > 1 ? 'tâches terminées' : 'tâche terminée'}`;
+      const items = Object.values(list.itemsMap || {});
+      const total = items.length;
+      const done = items.filter((i) => i.done).length;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+      progressText.textContent = `${done} / ${total} ${total > 1 ? 'tâches terminées' : 'tâche terminée'}`;
       progressPct.textContent = `${pct}%`;
       progressFill.style.width = `${pct}%`;
+      autoBottomCheck.checked = Boolean(list.autoSort);
+    }
 
-      // 4. Case de tri automatique
-      autoBottomCheck.checked = Boolean(activeList.autoSort);
+    function renderTasks(list) {
+      const ul = document.getElementById('taskList');
+      if (!ul || !list) return;
+      ul.innerHTML = '';
 
-      // 5. Filtrage et tri des tâches affichées
-      let displayedItems = [...allItems];
-      if (activeList.autoSort) {
-        displayedItems.sort((a, b) => {
-          if (a.done !== b.done) return a.done ? 1 : -1;
-          return (a.order ?? 0) - (b.order ?? 0);
-        });
-      }
-
+      const orderedItems = getSortedItems(list);
       const q = searchQuery.trim().toLowerCase();
-      const filteredItems = displayedItems.filter((item) => {
+
+      const filteredItems = orderedItems.filter((item) => {
         if (filterStatus === 'todo' && item.done) return false;
         if (filterStatus === 'done' && !item.done) return false;
-        if (categoryFilter !== 'all' && item.tag !== categoryFilter) return false;
+        if (filterCategory !== 'all' && item.tag !== filterCategory) return false;
         if (q && !item.text.toLowerCase().includes(q)) return false;
         return true;
       });
 
-      // 6. Rendu des tâches
-      taskListEl.innerHTML = '';
       if (filteredItems.length === 0) {
         const empty = document.createElement('li');
         empty.className = 'empty-msg';
-        empty.textContent = total === 0
+        empty.textContent = orderedItems.length === 0
           ? 'Votre liste est vide. Ajoutez une première tâche ci-dessus !'
-          : 'Aucune tâche ne correspond aux filtres actuels.';
-        taskListEl.appendChild(empty);
+          : 'Aucune tâche ne correspond à vos filtres actuels.';
+        ul.appendChild(empty);
         return;
       }
 
@@ -3670,793 +4039,365 @@
         li.dataset.id = item.id;
         li.draggable = editingTaskId !== item.id;
 
+        if (editingTaskId === item.id) {
+          const editForm = document.createElement('div');
+          editForm.className = 'inline-edit-form';
+
+          const textInput = document.createElement('input');
+          textInput.type = 'text';
+          textInput.className = 'inline-edit-input';
+          textInput.value = item.text;
+
+          const dtRow = document.createElement('div');
+          dtRow.className = 'inline-edit-dt-row';
+
+          const dateField = document.createElement('div');
+          dateField.className = 'datetime-field';
+          const dateInput = document.createElement('input');
+          dateInput.type = 'date';
+          dateInput.className = 'datetime-input';
+          dateInput.value = item.dueDate || '';
+          const clearDate = document.createElement('button');
+          clearDate.type = 'button';
+          clearDate.className = 'btn-clear-dt';
+          clearDate.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+          clearDate.addEventListener('click', () => { dateInput.value = ''; });
+          dateField.appendChild(dateInput);
+          dateField.appendChild(clearDate);
+
+          const timeField = document.createElement('div');
+          timeField.className = 'datetime-field';
+          const timeInput = document.createElement('input');
+          timeInput.type = 'time';
+          timeInput.className = 'datetime-input';
+          timeInput.value = item.dueTime || '';
+          const clearTime = document.createElement('button');
+          clearTime.type = 'button';
+          clearTime.className = 'btn-clear-dt';
+          clearTime.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+          clearTime.addEventListener('click', () => { timeInput.value = ''; });
+          timeField.appendChild(timeInput);
+          timeField.appendChild(clearTime);
+
+          dtRow.appendChild(dateField);
+          dtRow.appendChild(timeField);
+
+          const controlsRow = document.createElement('div');
+          controlsRow.className = 'inline-edit-controls';
+
+          const tagSelect = document.createElement('select');
+          tagSelect.className = 'custom-select';
+          userTags.forEach((t) => {
+            const opt = document.createElement('option');
+            opt.value = t.id;
+            opt.textContent = t.label;
+            if (t.id === item.tag) opt.selected = true;
+            tagSelect.appendChild(opt);
+          });
+
+          const saveBtn = document.createElement('button');
+          saveBtn.type = 'button';
+          saveBtn.className = 'btn-inline-save';
+          saveBtn.textContent = 'Enregistrer';
+
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.className = 'btn-inline-cancel';
+          cancelBtn.textContent = 'Annuler';
+
+          const commitEdit = () => {
+            if (!textInput.value.trim()) {
+              textInput.focus();
+              return;
+            }
+            updateTaskDetails(item.id, textInput.value, tagSelect.value, dateInput.value, timeInput.value);
+          };
+
+          saveBtn.addEventListener('click', commitEdit);
+          cancelBtn.addEventListener('click', () => {
+            editingTaskId = null;
+            render();
+          });
+          textInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commitEdit();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              editingTaskId = null;
+              render();
+            }
+          });
+
+          controlsRow.appendChild(tagSelect);
+          controlsRow.appendChild(saveBtn);
+          controlsRow.appendChild(cancelBtn);
+
+          editForm.appendChild(textInput);
+          editForm.appendChild(dtRow);
+          editForm.appendChild(controlsRow);
+          li.appendChild(editForm);
+          ul.appendChild(li);
+          setTimeout(() => textInput.focus(), 20);
+          return;
+        }
+
         // Glisser-déposer
         li.addEventListener('dragstart', (e) => {
-          if (editingTaskId === item.id) {
-            e.preventDefault();
-            return;
-          }
           draggedTaskId = item.id;
           li.classList.add('dragging');
-          if (e.dataTransfer) {
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', item.id);
-          }
+          if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
         });
-
         li.addEventListener('dragend', () => {
           draggedTaskId = null;
           li.classList.remove('dragging');
-          taskListEl.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+          ul.querySelectorAll('.drag-over').forEach((el) => el.classList.remove('drag-over'));
         });
-
         li.addEventListener('dragover', (e) => {
           e.preventDefault();
           if (draggedTaskId && draggedTaskId !== item.id) {
             li.classList.add('drag-over');
           }
         });
-
         li.addEventListener('dragleave', () => {
           li.classList.remove('drag-over');
         });
-
-        li.addEventListener('drop', async (e) => {
+        li.addEventListener('drop', (e) => {
           e.preventDefault();
           li.classList.remove('drag-over');
           if (!draggedTaskId || draggedTaskId === item.id) return;
-
-          const baseArr = [...allItems];
-          const fromIdx = baseArr.findIndex(x => x.id === draggedTaskId);
-          const toIdx = baseArr.findIndex(x => x.id === item.id);
+          const allIds = orderedItems.map((i) => i.id);
+          const fromIdx = allIds.indexOf(draggedTaskId);
+          const toIdx = allIds.indexOf(item.id);
           if (fromIdx === -1 || toIdx === -1) return;
-
-          const [moved] = baseArr.splice(fromIdx, 1);
-          baseArr.splice(toIdx, 0, moved);
-          await reorderTasksInStore(baseArr);
+          allIds.splice(fromIdx, 1);
+          allIds.splice(toIdx, 0, draggedTaskId);
+          reorderTasks(allIds);
         });
 
         // Case à cocher
-        const labelCheck = document.createElement('label');
-        labelCheck.className = 'task-checkbox';
-        labelCheck.setAttribute('aria-label', item.done ? 'Décocher la tâche' : 'Cocher la tâche');
+        const checkLabel = document.createElement('label');
+        checkLabel.className = 'task-checkbox';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = Boolean(item.done);
+        checkbox.addEventListener('change', () => toggleTaskDone(item.id, checkbox.checked));
 
-        const inputCheck = document.createElement('input');
-        inputCheck.type = 'checkbox';
-        inputCheck.checked = Boolean(item.done);
-        inputCheck.addEventListener('change', () => {
-          toggleTaskDoneInStore(item.id, inputCheck.checked);
+        const checkBoxVisual = document.createElement('span');
+        checkBoxVisual.className = 'checkbox-box';
+        checkBoxVisual.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+        checkLabel.appendChild(checkbox);
+        checkLabel.appendChild(checkBoxVisual);
+
+        // Corps de la tâche (texte + badges)
+        const body = document.createElement('div');
+        body.className = 'task-body';
+
+        const textSpan = document.createElement('span');
+        textSpan.className = 'task-text';
+        textSpan.textContent = item.text;
+        textSpan.addEventListener('click', () => {
+          editingTaskId = item.id;
+          render();
         });
+        body.appendChild(textSpan);
 
-        const boxSpan = document.createElement('span');
-        boxSpan.className = 'checkbox-box';
-        boxSpan.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+        const badgesRow = document.createElement('div');
+        badgesRow.className = 'task-badges-row';
 
-        labelCheck.appendChild(inputCheck);
-        labelCheck.appendChild(boxSpan);
-        li.appendChild(labelCheck);
+        const tagObj = getTagById(item.tag);
+        const tagPill = document.createElement('span');
+        tagPill.className = `cat-pill tag-${tagObj.color}`;
+        tagPill.textContent = tagObj.label;
+        badgesRow.appendChild(tagPill);
 
-        // Corps de la tâche (affichage normal ou édition en ligne)
-        if (editingTaskId === item.id) {
-          const editForm = document.createElement('form');
-          editForm.className = 'inline-edit-form';
-
-          const editInput = document.createElement('input');
-          editInput.type = 'text';
-          editInput.className = 'inline-edit-input';
-          editInput.value = item.text;
-          editInput.required = true;
-
-          const controlsRow = document.createElement('div');
-          controlsRow.className = 'inline-edit-controls';
-
-          const editSelect = document.createElement('select');
-          editSelect.className = 'custom-select';
-          userTags.forEach(t => {
-            const opt = document.createElement('option');
-            opt.value = t.id;
-            opt.textContent = t.label;
-            editSelect.appendChild(opt);
-          });
-          editSelect.value = userTags.some(t => t.id === item.tag) ? item.tag : getDefaultTagId();
-
-          const dtRow = document.createElement('div');
-          dtRow.className = 'inline-edit-dt-row';
-
-          const dateWrap = document.createElement('div');
-          dateWrap.className = 'datetime-field';
-          const editDateInput = document.createElement('input');
-          editDateInput.type = 'date';
-          editDateInput.className = 'datetime-input';
-          editDateInput.value = item.dueDate || '';
-          editDateInput.setAttribute('aria-label', "Date d'échéance");
-
-          const clearEditDateBtn = document.createElement('button');
-          clearEditDateBtn.type = 'button';
-          clearEditDateBtn.className = `btn-clear-dt${editDateInput.value ? '' : ' hidden'}`;
-          clearEditDateBtn.title = 'Effacer la date';
-          clearEditDateBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
-          editDateInput.addEventListener('change', () => {
-            clearEditDateBtn.classList.toggle('hidden', !editDateInput.value);
-          });
-          clearEditDateBtn.addEventListener('click', () => {
-            editDateInput.value = '';
-            clearEditDateBtn.classList.add('hidden');
-          });
-          dateWrap.appendChild(editDateInput);
-          dateWrap.appendChild(clearEditDateBtn);
-
-          const timeWrap = document.createElement('div');
-          timeWrap.className = 'datetime-field';
-          const editTimeInput = document.createElement('input');
-          editTimeInput.type = 'time';
-          editTimeInput.className = 'datetime-input';
-          editTimeInput.value = item.dueTime || '';
-          editTimeInput.setAttribute('aria-label', 'Heure de rappel');
-
-          const clearEditTimeBtn = document.createElement('button');
-          clearEditTimeBtn.type = 'button';
-          clearEditTimeBtn.className = `btn-clear-dt${editTimeInput.value ? '' : ' hidden'}`;
-          clearEditTimeBtn.title = "Effacer l'heure";
-          clearEditTimeBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
-          editTimeInput.addEventListener('change', () => {
-            clearEditTimeBtn.classList.toggle('hidden', !editTimeInput.value);
-          });
-          clearEditTimeBtn.addEventListener('click', () => {
-            editTimeInput.value = '';
-            clearEditTimeBtn.classList.add('hidden');
-          });
-          timeWrap.appendChild(editTimeInput);
-          timeWrap.appendChild(clearEditTimeBtn);
-
-          dtRow.appendChild(dateWrap);
-          dtRow.appendChild(timeWrap);
-
-          const saveBtn = document.createElement('button');
-          saveBtn.type = 'submit';
-          saveBtn.className = 'btn-inline-save';
-          saveBtn.textContent = 'OK';
-
-          const cancelBtn = document.createElement('button');
-          cancelBtn.type = 'button';
-          cancelBtn.className = 'btn-inline-cancel';
-          cancelBtn.textContent = 'Annuler';
-          cancelBtn.addEventListener('click', () => {
-            editingTaskId = null;
-            render();
-          });
-
-          controlsRow.appendChild(editSelect);
-          controlsRow.appendChild(saveBtn);
-          controlsRow.appendChild(cancelBtn);
-
-          editForm.appendChild(editInput);
-          editForm.appendChild(dtRow);
-          editForm.appendChild(controlsRow);
-
-          editForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            if (editInput.value.trim()) {
-              await updateTaskInStore(
-                item.id,
-                editInput.value,
-                editSelect.value,
-                editDateInput.value,
-                editTimeInput.value
-              );
-            }
-          });
-
-          li.appendChild(editForm);
-          setTimeout(() => editInput.focus(), 20);
-        } else {
-          const bodyDiv = document.createElement('div');
-          bodyDiv.className = 'task-body';
-
-          const textSpan = document.createElement('span');
-          textSpan.className = 'task-text';
-          textSpan.textContent = item.text;
-          textSpan.title = 'Cliquer pour modifier';
-          textSpan.addEventListener('click', () => {
-            editingTaskId = item.id;
-            render();
-          });
-
-          const badgesRow = document.createElement('div');
-          badgesRow.className = 'task-badges-row';
-
-          const tagObj = getTagById(item.tag);
-          const palette = TAG_COLORS[tagObj.color] || TAG_COLORS.slate;
-          const pill = document.createElement('span');
-          pill.className = `cat-pill ${palette.cls}`;
-          pill.textContent = tagObj.label;
-          badgesRow.appendChild(pill);
-
-          const dueInfo = formatDeadlineDisplay(item.dueDate, item.dueTime);
-          if (dueInfo) {
-            const duePill = document.createElement('span');
-            duePill.className = `due-pill ${dueInfo.statusCls}`;
-            duePill.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>${dueInfo.label}</span>`;
-            badgesRow.appendChild(duePill);
-          }
-
-          bodyDiv.appendChild(textSpan);
-          bodyDiv.appendChild(badgesRow);
-          li.appendChild(bodyDiv);
-
-          // Boutons d'action à droite
-          const controlsDiv = document.createElement('div');
-          controlsDiv.className = 'task-controls';
-
-          const reorderCol = document.createElement('div');
-          reorderCol.className = 'reorder-col';
-
-          const upBtn = document.createElement('button');
-          upBtn.type = 'button';
-          upBtn.className = 'btn-move';
-          upBtn.title = 'Monter';
-          upBtn.setAttribute('aria-label', 'Monter');
-          upBtn.disabled = visibleIndex === 0;
-          upBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>`;
-          upBtn.addEventListener('click', async () => {
-            const baseArr = [...allItems];
-            const idx = baseArr.findIndex(x => x.id === item.id);
-            if (idx > 0) {
-              [baseArr[idx - 1], baseArr[idx]] = [baseArr[idx], baseArr[idx - 1]];
-              await reorderTasksInStore(baseArr);
-            }
-          });
-
-          const downBtn = document.createElement('button');
-          downBtn.type = 'button';
-          downBtn.className = 'btn-move';
-          downBtn.title = 'Descendre';
-          downBtn.setAttribute('aria-label', 'Descendre');
-          downBtn.disabled = visibleIndex === filteredItems.length - 1;
-          downBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
-          downBtn.addEventListener('click', async () => {
-            const baseArr = [...allItems];
-            const idx = baseArr.findIndex(x => x.id === item.id);
-            if (idx !== -1 && idx < baseArr.length - 1) {
-              [baseArr[idx], baseArr[idx + 1]] = [baseArr[idx + 1], baseArr[idx]];
-              await reorderTasksInStore(baseArr);
-            }
-          });
-
-          reorderCol.appendChild(upBtn);
-          reorderCol.appendChild(downBtn);
-
-          const editBtn = document.createElement('button');
-          editBtn.type = 'button';
-          editBtn.className = 'btn-task-icon';
-          editBtn.title = 'Modifier la tâche';
-          editBtn.setAttribute('aria-label', 'Modifier la tâche');
-          editBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
-          editBtn.addEventListener('click', () => {
-            editingTaskId = item.id;
-            render();
-          });
-
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'btn-task-icon delete';
-          delBtn.title = 'Supprimer la tâche';
-          delBtn.setAttribute('aria-label', 'Supprimer la tâche');
-          delBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
-          delBtn.addEventListener('click', () => {
-            deleteTaskInStore(item.id);
-          });
-
-          controlsDiv.appendChild(reorderCol);
-          controlsDiv.appendChild(editBtn);
-          controlsDiv.appendChild(delBtn);
-          li.appendChild(controlsDiv);
+        const dueInfo = formatDueBadge(item.dueDate, item.dueTime, item.done);
+        if (dueInfo) {
+          const duePill = document.createElement('span');
+          duePill.className = `due-pill ${dueInfo.stateClass}`;
+          duePill.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>${dueInfo.label}</span>`;
+          badgesRow.appendChild(duePill);
         }
 
-        taskListEl.appendChild(li);
-      });
-    }
-    // =========================================================================
-    // FIN BLOC JS : RENDU DE L'INTERFACE PRINCIPALE
-    // =========================================================================
+        body.appendChild(badgesRow);
 
-    // =========================================================================
-    // DÉBUT BLOC JS : MODALE DE GESTION DES TYPES / ÉTIQUETTES
-    // =========================================================================
-    function renderColorSwatches(container, selectedColorKey, onSelect) {
-      container.innerHTML = '';
-      Object.entries(TAG_COLORS).forEach(([key, info]) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `color-swatch-btn${selectedColorKey === key ? ' selected' : ''}`;
-        btn.style.backgroundColor = info.dot;
-        btn.title = info.label;
-        btn.setAttribute('aria-label', info.label);
-        btn.addEventListener('click', () => onSelect(key));
-        container.appendChild(btn);
-      });
-    }
+        // Contrôles à droite (monter/descendre, éditer, supprimer)
+        const controls = document.createElement('div');
+        controls.className = 'task-controls';
 
-    function openTagsManagerModal() {
-      editingTagId = null;
-      setTagsFeedback('', '');
-      const swatchesEl = document.getElementById('newTagColorSwatches');
-      const refreshNewSwatches = () => {
-        renderColorSwatches(swatchesEl, newTagSelectedColor, (picked) => {
-          newTagSelectedColor = picked;
-          refreshNewSwatches();
-        });
-      };
-      refreshNewSwatches();
-      renderTagsManagerList();
-      document.getElementById('tagsManagerModal').classList.add('open');
-    }
+        const reorderCol = document.createElement('div');
+        reorderCol.className = 'reorder-col';
 
-    function closeTagsManagerModal() {
-      editingTagId = null;
-      document.getElementById('tagsManagerModal').classList.remove('open');
-    }
-
-    function renderTagsManagerList() {
-      const listEl = document.getElementById('tagsManagerList');
-      if (!listEl) return;
-      listEl.innerHTML = '';
-
-      userTags.forEach((tag) => {
-        const palette = TAG_COLORS[tag.color] || TAG_COLORS.slate;
-        const li = document.createElement('li');
-        li.className = 'tag-manager-row';
-
-        if (editingTagId === tag.id) {
-          let draftColor = tag.color;
-          const editBox = document.createElement('div');
-          editBox.className = 'tag-manager-edit-box';
-
-          const topRow = document.createElement('div');
-          topRow.className = 'tag-manager-edit-top';
-
-          const nameInput = document.createElement('input');
-          nameInput.type = 'text';
-          nameInput.className = 'tag-manager-edit-input';
-          nameInput.value = tag.label;
-          nameInput.maxLength = 28;
-
-          const saveBtn = document.createElement('button');
-          saveBtn.type = 'button';
-          saveBtn.className = 'btn-inline-save';
-          saveBtn.textContent = 'OK';
-
-          const cancelBtn = document.createElement('button');
-          cancelBtn.type = 'button';
-          cancelBtn.className = 'btn-inline-cancel';
-          cancelBtn.textContent = 'Annuler';
-
-          topRow.appendChild(nameInput);
-          topRow.appendChild(saveBtn);
-          topRow.appendChild(cancelBtn);
-
-          const swatchesRow = document.createElement('div');
-          swatchesRow.className = 'color-swatches';
-          const updateSwatches = () => {
-            renderColorSwatches(swatchesRow, draftColor, (c) => {
-              draftColor = c;
-              updateSwatches();
-            });
-          };
-          updateSwatches();
-
-          cancelBtn.addEventListener('click', () => {
-            editingTagId = null;
-            renderTagsManagerList();
-          });
-
-          saveBtn.addEventListener('click', async () => {
-            const newLabel = nameInput.value.trim();
-            if (!newLabel) {
-              showToast('Le nom du type ne peut pas être vide.');
-              return;
-            }
-            tag.label = newLabel;
-            tag.color = draftColor;
-            editingTagId = null;
-            populateTagSelects(!hasUserPickedAddTag);
-            render();
-            renderTagsManagerList();
-            await persistUserTags();
-            showToast(`Type « ${newLabel} » mis à jour.`);
-          });
-
-          editBox.appendChild(topRow);
-          editBox.appendChild(swatchesRow);
-          li.appendChild(editBox);
-          setTimeout(() => nameInput.focus(), 20);
-        } else {
-          const leftBox = document.createElement('div');
-          leftBox.className = 'tag-row-left';
-
-          const pill = document.createElement('span');
-          pill.className = `cat-pill ${palette.cls}`;
-          pill.style.fontSize = '0.82rem';
-          pill.style.padding = '4px 10px';
-          pill.textContent = tag.label;
-          leftBox.appendChild(pill);
-
-          if (tag.isDefault) {
-            const defBadge = document.createElement('span');
-            defBadge.className = 'default-tag-badge';
-            defBadge.textContent = 'Par défaut';
-            leftBox.appendChild(defBadge);
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'btn-move';
+        upBtn.title = 'Monter';
+        upBtn.disabled = visibleIndex === 0;
+        upBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>';
+        upBtn.addEventListener('click', () => {
+          const allIds = orderedItems.map((i) => i.id);
+          const idx = allIds.indexOf(item.id);
+          if (idx > 0) {
+            [allIds[idx - 1], allIds[idx]] = [allIds[idx], allIds[idx - 1]];
+            reorderTasks(allIds);
           }
+        });
 
-          const actions = document.createElement('div');
-          actions.className = 'tag-row-actions';
+        const downBtn = document.createElement('button');
+        downBtn.type = 'button';
+        downBtn.className = 'btn-move';
+        downBtn.title = 'Descendre';
+        downBtn.disabled = visibleIndex === filteredItems.length - 1;
+        downBtn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+        downBtn.addEventListener('click', () => {
+          const allIds = orderedItems.map((i) => i.id);
+          const idx = allIds.indexOf(item.id);
+          if (idx !== -1 && idx < allIds.length - 1) {
+            [allIds[idx], allIds[idx + 1]] = [allIds[idx + 1], allIds[idx]];
+            reorderTasks(allIds);
+          }
+        });
 
-          const starBtn = document.createElement('button');
-          starBtn.type = 'button';
-          starBtn.className = `btn-task-icon star-default ${tag.isDefault ? 'active' : ''}`;
-          starBtn.title = tag.isDefault ? 'Type par défaut actuel' : 'Définir comme type par défaut';
-          starBtn.setAttribute('aria-label', starBtn.title);
-          starBtn.innerHTML = tag.isDefault
-            ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`
-            : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>`;
-          starBtn.addEventListener('click', async () => {
-            if (tag.isDefault) {
-              showToast(`« ${tag.label} » est déjà le type par défaut.`);
-              return;
-            }
-            userTags.forEach(t => { t.isDefault = (t.id === tag.id); });
-            hasUserPickedAddTag = false;
-            populateTagSelects(true);
-            renderTagsManagerList();
-            await persistUserTags();
-            showToast(`« ${tag.label} » défini comme type par défaut.`);
-          });
+        reorderCol.appendChild(upBtn);
+        reorderCol.appendChild(downBtn);
 
-          const editBtn = document.createElement('button');
-          editBtn.type = 'button';
-          editBtn.className = 'btn-task-icon';
-          editBtn.title = 'Modifier ce type';
-          editBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
-          editBtn.addEventListener('click', () => {
-            editingTagId = tag.id;
-            renderTagsManagerList();
-          });
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.className = 'btn-task-icon';
+        editBtn.title = 'Modifier la tâche';
+        editBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>';
+        editBtn.addEventListener('click', () => {
+          editingTaskId = item.id;
+          render();
+        });
 
-          const delBtn = document.createElement('button');
-          delBtn.type = 'button';
-          delBtn.className = 'btn-task-icon delete';
-          delBtn.title = 'Supprimer ce type';
-          delBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
-          delBtn.addEventListener('click', async () => {
-            if (userTags.length <= 1) {
-              showToast('Vous devez conserver au moins un type.');
-              return;
-            }
-            const ok = await openModal({
-              title: 'Supprimer ce type ?',
-              desc: `Supprimer le type « ${tag.label} » ? Les tâches associées seront basculées sur le type par défaut.`,
-              confirmText: 'Supprimer',
-              isDanger: true
-            });
-            if (!ok) return;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-task-icon delete';
+        delBtn.title = 'Supprimer la tâche';
+        delBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+        delBtn.addEventListener('click', () => deleteTask(item.id));
 
-            const wasDefault = Boolean(tag.isDefault);
-            userTags = userTags.filter(t => t.id !== tag.id);
-            if (wasDefault && userTags[0]) {
-              userTags[0].isDefault = true;
-              hasUserPickedAddTag = false;
-            }
-            const fallbackId = getDefaultTagId();
-            populateTagSelects(!hasUserPickedAddTag);
-            render();
-            renderTagsManagerList();
-            await Promise.all([
-              persistUserTags(),
-              reassignDeletedTagInLists(tag.id, fallbackId)
-            ]);
-            showToast(`Type « ${tag.label} » supprimé.`);
-          });
+        controls.appendChild(reorderCol);
+        controls.appendChild(editBtn);
+        controls.appendChild(delBtn);
 
-          actions.appendChild(starBtn);
-          actions.appendChild(editBtn);
-          actions.appendChild(delBtn);
-          li.appendChild(leftBox);
-          li.appendChild(actions);
-        }
-
-        listEl.appendChild(li);
+        li.appendChild(checkLabel);
+        li.appendChild(body);
+        li.appendChild(controls);
+        ul.appendChild(li);
       });
     }
+
+    function render() {
+      const list = getActiveList();
+      renderListSelect();
+      renderHeaderAndProgress(list);
+      renderTasks(list);
+    }
     // =========================================================================
-    // FIN BLOC JS : MODALE DE GESTION DES TYPES / ÉTIQUETTES
+    // FIN BLOC JS : RENDU DE L'INTERFACE UTILISATEUR
     // =========================================================================
 
     // =========================================================================
-    // DÉBUT BLOC JS : ACTUALISATION FORCÉE PWA, MIGRATION & AUTHENTIFICATION
+    // DÉBUT BLOC JS : MISE À JOUR FORCÉE PWA & ÉCOUTEURS D'ÉVÉNEMENTS
     // =========================================================================
     async function forceAppUpdate() {
       showToast('Actualisation vers la dernière version...');
       try {
         if ('serviceWorker' in navigator) {
           const regs = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(regs.map(r => r.unregister()));
+          for (const reg of regs) {
+            await reg.unregister();
+          }
         }
         if ('caches' in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.map(k => caches.delete(k)));
+          const cacheNames = await caches.keys();
+          await Promise.all(cacheNames.map((name) => caches.delete(name)));
         }
-      } catch (err) {
-        console.warn('Nettoyage cache PWA partiel :', err);
+      } catch (e) {
+        console.warn('Nettoyage cache PWA :', e);
       }
       const url = new URL(window.location.href);
-      url.searchParams.set('v', Date.now().toString());
+      url.searchParams.set('v', String(Date.now()));
       window.location.replace(url.toString());
     }
 
-    function getLegacyLocalLists() {
-      const candidateKeys = [LOCAL_OFFLINE_KEY, ...LEGACY_LOCAL_KEYS];
-      for (const key of candidateKeys) {
-        const raw = SafeStorage.getItem(key);
-        if (!raw) continue;
-        try {
-          const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.lists) && parsed.lists.length > 0) {
-            const nonEmpty = parsed.lists.filter(l => {
-              const arr = itemsMapToArray(l);
-              return arr.length > 0 || (l.title && l.title !== 'Ma liste du jour');
-            });
-            if (nonEmpty.length > 0) {
-              return { key, lists: nonEmpty };
-            }
-          }
-        } catch (e) {}
+    function copyTextToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Liste copiée dans le presse-papiers !');
+      } catch (e) {
+        showToast('Impossible de copier automatiquement.');
       }
-      return null;
-    }
-
-    function checkLegacyLocalMigration() {
-      const banner = document.getElementById('migrationBanner');
-      if (!banner || !currentUser || isLocalMode) {
-        if (banner) banner.classList.add('hidden');
-        return;
-      }
-      const legacy = getLegacyLocalLists();
-      if (legacy) {
-        banner.classList.remove('hidden');
-      } else {
-        banner.classList.add('hidden');
-      }
-    }
-
-    function formatFirebaseAuthError(code) {
-      switch (code) {
-        case 'auth/invalid-email':
-          return 'Adresse e-mail invalide.';
-        case 'auth/user-disabled':
-          return 'Ce compte a été désactivé.';
-        case 'auth/user-not-found':
-        case 'auth/wrong-password':
-        case 'auth/invalid-credential':
-          return 'E-mail ou mot de passe incorrect.';
-        case 'auth/email-already-in-use':
-          return 'Cette adresse e-mail est déjà utilisée par un compte.';
-        case 'auth/weak-password':
-          return 'Le mot de passe doit contenir au moins 6 caractères.';
-        case 'auth/too-many-requests':
-          return 'Trop de tentatives. Veuillez patienter quelques instants.';
-        case 'auth/network-request-failed':
-          return 'Erreur réseau. Vérifiez votre connexion Internet.';
-        default:
-          return `Erreur d’authentification (${code || 'inconnue'}).`;
-      }
-    }
-
-    function switchToAppScreen({ emailLabel, offlineMode }) {
-      document.getElementById('loaderScreen').classList.add('hidden');
-      document.getElementById('authScreen').classList.add('hidden');
-      document.getElementById('appScreen').classList.remove('hidden');
-
-      const emailEl = document.getElementById('userEmailDisplay');
-      if (emailEl) emailEl.textContent = emailLabel;
-
-      if (offlineMode) {
-        setSyncStatus('offline', 'Mode local');
-      }
-    }
-
-    function switchToAuthScreen() {
-      document.getElementById('loaderScreen').classList.add('hidden');
-      document.getElementById('appScreen').classList.add('hidden');
-      document.getElementById('authScreen').classList.remove('hidden');
-    }
-
-    function initAuthHandlers() {
-      const tabLogin = document.getElementById('tabLoginBtn');
-      const tabRegister = document.getElementById('tabRegisterBtn');
-      const submitBtn = document.getElementById('authSubmitBtn');
-      const forgotRow = document.getElementById('forgotRow');
-      const feedbackEl = document.getElementById('authFeedback');
-      const pwdInput = document.getElementById('authPasswordInput');
-      const togglePwdBtn = document.getElementById('togglePwdBtn');
-
-      const setAuthTab = (mode) => {
-        authMode = mode;
-        feedbackEl.classList.add('hidden');
-        if (mode === 'login') {
-          tabLogin.classList.add('active');
-          tabRegister.classList.remove('active');
-          submitBtn.textContent = 'Se connecter';
-          pwdInput.setAttribute('autocomplete', 'current-password');
-          forgotRow.classList.remove('hidden');
-        } else {
-          tabRegister.classList.add('active');
-          tabLogin.classList.remove('active');
-          submitBtn.textContent = 'Créer mon compte';
-          pwdInput.setAttribute('autocomplete', 'new-password');
-          forgotRow.classList.add('hidden');
-        }
-      };
-
-      tabLogin.addEventListener('click', () => setAuthTab('login'));
-      tabRegister.addEventListener('click', () => setAuthTab('register'));
-
-      togglePwdBtn.addEventListener('click', () => {
-        const isPwd = pwdInput.type === 'password';
-        pwdInput.type = isPwd ? 'text' : 'password';
-      });
-
-      document.getElementById('forgotPasswordBtn').addEventListener('click', async () => {
-        const email = document.getElementById('authEmailInput').value.trim();
-        if (!email) {
-          feedbackEl.className = 'auth-feedback error';
-          feedbackEl.textContent = 'Saisissez votre adresse e-mail ci-dessus pour recevoir le lien de réinitialisation.';
-          feedbackEl.classList.remove('hidden');
-          return;
-        }
-        try {
-          await sendPasswordResetEmail(auth, email);
-          feedbackEl.className = 'auth-feedback success';
-          feedbackEl.textContent = 'E-mail de réinitialisation envoyé ! Vérifiez votre boîte de réception.';
-          feedbackEl.classList.remove('hidden');
-        } catch (err) {
-          feedbackEl.className = 'auth-feedback error';
-          feedbackEl.textContent = formatFirebaseAuthError(err.code);
-          feedbackEl.classList.remove('hidden');
-        }
-      });
-
-      document.getElementById('authForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        const email = document.getElementById('authEmailInput').value.trim();
-        const password = pwdInput.value;
-        feedbackEl.classList.add('hidden');
-        submitBtn.disabled = true;
-
-        try {
-          if (authMode === 'login') {
-            await signInWithEmailAndPassword(auth, email, password);
-          } else {
-            await createUserWithEmailAndPassword(auth, email, password);
-          }
-        } catch (err) {
-          feedbackEl.className = 'auth-feedback error';
-          feedbackEl.textContent = formatFirebaseAuthError(err.code);
-          feedbackEl.classList.remove('hidden');
-        } finally {
-          submitBtn.disabled = false;
-        }
-      });
-
-      document.getElementById('localModeBtn').addEventListener('click', () => {
-        isLocalMode = true;
-        currentUser = null;
-        stopFirestoreSync();
-        loadLocalState();
-        switchToAppScreen({
-          emailLabel: 'Stockage local sur cet appareil',
-          offlineMode: true
-        });
-        render();
-      });
+      ta.remove();
     }
 
     function initAppHandlers() {
-      document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
-      document.getElementById('authThemeBtn').addEventListener('click', toggleTheme);
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+      });
+
       document.getElementById('forceUpdateBtn').addEventListener('click', forceAppUpdate);
 
       document.getElementById('logoutBtn').addEventListener('click', async () => {
         if (isLocalMode) {
           isLocalMode = false;
-          switchToAuthScreen();
+          document.getElementById('appScreen').classList.add('hidden');
+          document.getElementById('authScreen').classList.remove('hidden');
           return;
         }
-        const ok = await openModal({
-          title: 'Se déconnecter ?',
-          desc: 'Vos listes restent sauvegardées en sécurité dans votre compte.',
-          confirmText: 'Se déconnecter'
-        });
-        if (!ok) return;
-        stopFirestoreSync();
-        await signOut(auth);
-      });
-
-      // Migration des listes locales
-      document.getElementById('migrateLocalBtn').addEventListener('click', async () => {
-        const legacy = getLegacyLocalLists();
-        if (!legacy || !currentUser) return;
-        for (const l of legacy.lists) {
-          await createListInStore(l.title || 'Liste importée', l.itemsMap || arrayToItemsMap(l.items));
+        try {
+          stopRealtimeSync();
+          await signOut(auth);
+          showToast('Vous êtes déconnecté.');
+        } catch (err) {
+          showToast(`Erreur déconnexion : ${translateFirebaseError(err)}`);
         }
-        SafeStorage.removeItem(legacy.key);
-        document.getElementById('migrationBanner').classList.add('hidden');
-        showToast('Listes locales importées dans votre compte !');
       });
 
-      document.getElementById('dismissMigrateBtn').addEventListener('click', () => {
-        document.getElementById('migrationBanner').classList.add('hidden');
-      });
-
-      // Changement de liste via menu déroulant
+      // Sélecteur de liste & actions de liste
       document.getElementById('listSelect').addEventListener('change', (e) => {
         activeListId = e.target.value;
         editingTaskId = null;
         render();
       });
 
-      // Nouvelle liste
       document.getElementById('newListBtn').addEventListener('click', async () => {
-        const res = await openModal({
+        const name = await openCustomModal({
           title: 'Nouvelle liste',
+          desc: 'Donnez un nom à votre nouvelle liste de tâches.',
           showInput: true,
           placeholder: 'Ex. : Courses, Valise vacances...',
           confirmText: 'Créer'
         });
-        if (typeof res === 'string' && res.trim()) {
-          await createListInStore(res.trim(), {});
-          showToast('Nouvelle liste créée.');
-        }
+        if (name) createNewList(name);
       });
 
-      // Renommer la liste active
       document.getElementById('renameListBtn').addEventListener('click', async () => {
-        const active = getActiveList();
-        if (!active) return;
-        const res = await openModal({
+        const list = getActiveList();
+        if (!list) return;
+        const name = await openCustomModal({
           title: 'Renommer la liste',
           showInput: true,
-          defaultValue: active.title,
-          placeholder: 'Nom de la liste...',
+          defaultValue: list.title,
+          placeholder: 'Nouveau nom...',
           confirmText: 'Enregistrer'
         });
-        if (typeof res === 'string' && res.trim()) {
-          await renameListInStore(active.id, res);
-          showToast('Liste renommée.');
-        }
+        if (name) renameActiveList(name);
       });
 
-      // Dupliquer la liste active
-      document.getElementById('duplicateListBtn').addEventListener('click', async () => {
-        const active = getActiveList();
-        if (active) await duplicateListInStore(active);
-      });
+      document.getElementById('duplicateListBtn').addEventListener('click', duplicateActiveList);
+      document.getElementById('deleteListBtn').addEventListener('click', deleteActiveList);
 
-      // Supprimer la liste active
-      document.getElementById('deleteListBtn').addEventListener('click', async () => {
-        const active = getActiveList();
-        if (!active) return;
-        const ok = await openModal({
-          title: 'Supprimer cette liste ?',
-          desc: `Voulez-vous vraiment supprimer définitivement la liste « ${active.title} » et toutes ses tâches ?`,
-          confirmText: 'Supprimer définitivement',
-          isDanger: true
-        });
-        if (ok) {
-          await deleteListInStore(active.id);
-        }
-      });
-
-      // Ajout d'une nouvelle tâche
+      // Ajout de tâche + date/heure
       const newDateInput = document.getElementById('newTaskDate');
       const newTimeInput = document.getElementById('newTaskTime');
       const clearNewDateBtn = document.getElementById('clearNewDateBtn');
@@ -4477,37 +4418,164 @@
         clearNewTimeBtn.classList.add('hidden');
       });
 
-      document.getElementById('addTaskForm').addEventListener('submit', async (e) => {
+      document.getElementById('addTaskForm').addEventListener('submit', (e) => {
         e.preventDefault();
         const input = document.getElementById('newTaskInput');
         const catSelect = document.getElementById('newTaskCategory');
         const text = input.value.trim();
         if (!text) return;
-        const dVal = newDateInput.value;
-        const tVal = newTimeInput.value;
+
+        addTaskToActiveList(text, catSelect.value, newDateInput.value, newTimeInput.value);
         input.value = '';
         newDateInput.value = '';
         newTimeInput.value = '';
         clearNewDateBtn.classList.add('hidden');
         clearNewTimeBtn.classList.add('hidden');
-        await addTaskToStore(text, catSelect.value, dVal, tVal);
+        input.focus();
       });
 
-      // Gestion des notifications et rappels
+      // Filtres & recherche
+      document.querySelectorAll('.segment-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.segment-btn').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          filterStatus = btn.dataset.filter || 'all';
+          render();
+        });
+      });
+
+      document.getElementById('categoryFilterSelect').addEventListener('change', (e) => {
+        filterCategory = e.target.value;
+        render();
+      });
+
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        render();
+      });
+
+      document.getElementById('moveCompletedBottomCheck').addEventListener('change', (e) => {
+        toggleAutoSort(e.target.checked);
+      });
+
+      // Actions groupées & Export
+      document.getElementById('checkAllBtn').addEventListener('click', () => setAllTasksDone(true));
+      document.getElementById('uncheckAllBtn').addEventListener('click', () => setAllTasksDone(false));
+      document.getElementById('deleteCompletedBtn').addEventListener('click', deleteCompletedTasks);
+
+      document.getElementById('copyTextBtn').addEventListener('click', () => {
+        const list = getActiveList();
+        if (!list) return;
+        const items = getSortedItems(list);
+        const lines = [`=== ${list.title} ===`, ''];
+        items.forEach((it) => {
+          const tag = getTagById(it.tag);
+          const due = it.dueDate || it.dueTime ? ` (${[it.dueDate, it.dueTime].filter(Boolean).join(' ')})` : '';
+          lines.push(`${it.done ? '[x]' : '[ ]'} ${it.text} [${tag.label}]${due}`);
+        });
+        copyTextToClipboard(lines.join('\n'));
+      });
+
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const payload = JSON.stringify({
+          exportedAt: new Date().toISOString(),
+          tags: userTags,
+          lists
+        }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `checklist-backup-${getTodayDateStr()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Sauvegarde JSON téléchargée.');
+      });
+
+      document.getElementById('importJsonBtn').addEventListener('click', () => {
+        document.getElementById('importFileInput').click();
+      });
+
+      document.getElementById('importFileInput').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const parsed = JSON.parse(text);
+          const importedLists = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.lists) ? parsed.lists : null);
+          if (!importedLists || importedLists.length === 0) {
+            showToast('Fichier JSON invalide ou vide.');
+            return;
+          }
+          if (parsed && Array.isArray(parsed.tags)) {
+            userTags = normalizeTagsArray(parsed.tags);
+            await persistUserTags();
+          }
+          for (const l of importedLists) {
+            await createNewList(l.title || 'Liste importée', normalizeItemsMap(l));
+          }
+          showToast(`${importedLists.length} liste(s) importée(s) avec succès !`);
+        } catch (err) {
+          showToast('Erreur lors de la lecture du fichier JSON.');
+        } finally {
+          e.target.value = '';
+        }
+      });
+
+      // Modale Gestion des Types
+      const openTagsModal = () => {
+        editingTagId = null;
+        document.getElementById('tagsSyncFeedback').classList.add('hidden');
+        renderTagsManager();
+        document.getElementById('tagsManagerModal').classList.add('open');
+      };
+      const closeTagsModal = () => {
+        editingTagId = null;
+        document.getElementById('tagsManagerModal').classList.remove('open');
+      };
+
+      document.getElementById('manageTagsBtn').addEventListener('click', openTagsModal);
+      document.getElementById('footerManageTagsBtn').addEventListener('click', openTagsModal);
+      document.getElementById('closeTagsModalX').addEventListener('click', closeTagsModal);
+      document.getElementById('closeTagsModalBtn').addEventListener('click', closeTagsModal);
+      document.getElementById('tagsManagerModal').addEventListener('click', (e) => {
+        if (e.target.id === 'tagsManagerModal') closeTagsModal();
+      });
+
+      document.getElementById('createTagForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newTagLabelInput');
+        const label = input.value.trim();
+        if (!label) return;
+        const newTag = {
+          id: uid('tag'),
+          label: label.slice(0, 28),
+          color: newTagSelectedColor,
+          isDefault: false
+        };
+        userTags.push(newTag);
+        input.value = '';
+        renderTagsManager();
+        await persistUserTags();
+        showToast(`Type « ${newTag.label} » créé.`);
+      });
+
+      // Modale Notifications & Rappels
+      const openNotifModal = () => {
+        refreshNotifModalUI();
+        document.getElementById('notifModal').classList.add('open');
+      };
+      const closeNotifModal = () => {
+        document.getElementById('notifModal').classList.remove('open');
+      };
+
       document.getElementById('notifToggleBtn').addEventListener('click', openNotifModal);
       document.getElementById('closeNotifModalX').addEventListener('click', closeNotifModal);
       document.getElementById('closeNotifModalBtn').addEventListener('click', closeNotifModal);
       document.getElementById('notifModal').addEventListener('click', (e) => {
         if (e.target.id === 'notifModal') closeNotifModal();
-      });
-
-      document.getElementById('enableNotifBannerBtn').addEventListener('click', async () => {
-        await requestNotificationPermissionFromUser();
-      });
-      document.getElementById('dismissNotifBannerBtn').addEventListener('click', () => {
-        notifPrefs.bannerDismissed = true;
-        saveNotifPrefs();
-        document.getElementById('notifPermissionBanner').classList.add('hidden');
       });
 
       document.getElementById('notifEnabledCheck').addEventListener('change', async (e) => {
@@ -4517,16 +4585,16 @@
         } else {
           notifPrefs.enabled = false;
           saveNotifPrefs();
-          updateNotifHeaderButton();
-          showToast('Rappels désactivés sur cet appareil.');
+          updateNotifHeaderIndicator();
+          refreshNotifModalUI();
         }
-        openNotifModal();
       });
 
       document.getElementById('notifDefaultHourInput').addEventListener('change', (e) => {
-        notifPrefs.defaultHour = e.target.value || '09:00';
-        saveNotifPrefs();
-        showToast(`Heure par défaut enregistrée (${notifPrefs.defaultHour}).`);
+        if (e.target.value) {
+          notifPrefs.defaultHour = e.target.value;
+          saveNotifPrefs();
+        }
       });
 
       document.getElementById('testNotifBtn').addEventListener('click', async () => {
@@ -4538,222 +4606,202 @@
         );
       });
 
-      document.getElementById('newTaskCategory').addEventListener('change', () => {
-        hasUserPickedAddTag = true;
+      document.getElementById('registerPushBtn').addEventListener('click', async () => {
+        const val = document.getElementById('fcmVapidInput').value;
+        await registerBackgroundWebPush(val);
       });
 
-      // Gestion des types / étiquettes
-      document.getElementById('manageTagsBtn').addEventListener('click', openTagsManagerModal);
-      document.getElementById('footerManageTagsBtn').addEventListener('click', openTagsManagerModal);
-      document.getElementById('closeTagsModalX').addEventListener('click', closeTagsManagerModal);
-      document.getElementById('closeTagsModalBtn').addEventListener('click', closeTagsManagerModal);
-      document.getElementById('tagsManagerModal').addEventListener('click', (e) => {
-        if (e.target.id === 'tagsManagerModal') closeTagsManagerModal();
+      // Bandeaux Migration & Notifications
+      document.getElementById('migrateLocalBtn').addEventListener('click', migrateLegacyListsToCloud);
+      document.getElementById('dismissMigrateBtn').addEventListener('click', () => {
+        document.getElementById('migrationBanner').classList.add('hidden');
       });
 
-      document.getElementById('createTagForm').addEventListener('submit', async (e) => {
+      document.getElementById('enableNotifBannerBtn').addEventListener('click', requestNotificationPermissionFromUser);
+      document.getElementById('dismissNotifBannerBtn').addEventListener('click', () => {
+        notifPrefs.bannerDismissed = true;
+        saveNotifPrefs();
+        document.getElementById('notifPermissionBanner').classList.add('hidden');
+      });
+    }
+
+    function initAuthHandlers() {
+      const tabLoginBtn = document.getElementById('tabLoginBtn');
+      const tabRegisterBtn = document.getElementById('tabRegisterBtn');
+      const forgotRow = document.getElementById('forgotRow');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      const feedbackEl = document.getElementById('authFeedback');
+      const pwdInput = document.getElementById('authPasswordInput');
+
+      document.getElementById('authThemeBtn').addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme');
+        applyTheme(current === 'dark' ? 'light' : 'dark');
+      });
+
+      const switchAuthMode = (mode) => {
+        authMode = mode;
+        feedbackEl.classList.add('hidden');
+        if (mode === 'login') {
+          tabLoginBtn.classList.add('active');
+          tabRegisterBtn.classList.remove('active');
+          forgotRow.classList.remove('hidden');
+          submitBtn.textContent = 'Se connecter';
+          pwdInput.setAttribute('autocomplete', 'current-password');
+        } else {
+          tabRegisterBtn.classList.add('active');
+          tabLoginBtn.classList.remove('active');
+          forgotRow.classList.add('hidden');
+          submitBtn.textContent = 'Créer mon compte';
+          pwdInput.setAttribute('autocomplete', 'new-password');
+        }
+      };
+
+      tabLoginBtn.addEventListener('click', () => switchAuthMode('login'));
+      tabRegisterBtn.addEventListener('click', () => switchAuthMode('register'));
+
+      document.getElementById('togglePwdBtn').addEventListener('click', () => {
+        pwdInput.type = pwdInput.type === 'password' ? 'text' : 'password';
+      });
+
+      document.getElementById('forgotPasswordBtn').addEventListener('click', async () => {
+        const email = document.getElementById('authEmailInput').value.trim();
+        if (!email) {
+          feedbackEl.textContent = 'Saisissez d’abord votre adresse e-mail ci-dessus.';
+          feedbackEl.className = 'auth-feedback error';
+          feedbackEl.classList.remove('hidden');
+          return;
+        }
+        try {
+          await sendPasswordResetEmail(auth, email);
+          feedbackEl.textContent = 'Un e-mail de réinitialisation vient de vous être envoyé.';
+          feedbackEl.className = 'auth-feedback success';
+          feedbackEl.classList.remove('hidden');
+        } catch (err) {
+          feedbackEl.textContent = translateFirebaseError(err);
+          feedbackEl.className = 'auth-feedback error';
+          feedbackEl.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('authForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const input = document.getElementById('newTagLabelInput');
-        const label = input.value.trim();
-        if (!label) return;
-        if (userTags.some(t => t.label.toLowerCase() === label.toLowerCase())) {
-          showToast('Ce type existe déjà.');
-          return;
-        }
-        const newTag = {
-          id: uid('tag'),
-          label,
-          color: newTagSelectedColor,
-          isDefault: false
-        };
-        userTags.push(newTag);
-        input.value = '';
-        hasUserPickedAddTag = true;
-        populateTagSelects();
-        document.getElementById('newTaskCategory').value = newTag.id;
-        renderTagsManagerList();
-        await persistUserTags();
-        showToast(`Type « ${label} » créé.`);
-      });
+        const email = document.getElementById('authEmailInput').value.trim();
+        const password = pwdInput.value;
+        if (!email || !password) return;
 
-      // Filtres statut / catégorie / recherche / tri auto
-      document.querySelectorAll('.segment-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.segment-btn').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
-          filterStatus = btn.dataset.filter || 'all';
-          render();
-        });
-      });
+        submitBtn.disabled = true;
+        feedbackEl.classList.add('hidden');
 
-      document.getElementById('categoryFilterSelect').addEventListener('change', (e) => {
-        categoryFilter = e.target.value;
-        render();
-      });
-
-      document.getElementById('searchInput').addEventListener('input', (e) => {
-        searchQuery = e.target.value;
-        render();
-      });
-
-      document.getElementById('moveCompletedBottomCheck').addEventListener('change', (e) => {
-        const active = getActiveList();
-        if (active) toggleAutoSortInStore(active.id, e.target.checked);
-      });
-
-      // Actions groupées
-      document.getElementById('checkAllBtn').addEventListener('click', () => bulkUpdateTasksInStore('checkAll'));
-      document.getElementById('uncheckAllBtn').addEventListener('click', () => bulkUpdateTasksInStore('uncheckAll'));
-      document.getElementById('deleteCompletedBtn').addEventListener('click', async () => {
-        const active = getActiveList();
-        if (!active) return;
-        const doneCount = itemsMapToArray(active).filter(i => i.done).length;
-        if (doneCount === 0) {
-          showToast('Aucune tâche cochée à supprimer.');
-          return;
-        }
-        const ok = await openModal({
-          title: 'Supprimer les tâches cochées ?',
-          desc: `Supprimer définitivement ${doneCount} ${doneCount > 1 ? 'tâches cochées' : 'tâche cochée'} ?`,
-          confirmText: 'Supprimer',
-          isDanger: true
-        });
-        if (ok) {
-          await bulkUpdateTasksInStore('deleteCompleted');
-          showToast('Tâches cochées supprimées.');
-        }
-      });
-
-      // Copier en texte
-      document.getElementById('copyTextBtn').addEventListener('click', () => {
-        const active = getActiveList();
-        if (!active) return;
-        const items = itemsMapToArray(active);
-        const lines = [`=== ${active.title} ===`];
-        items.forEach(it => {
-          const tagObj = getTagById(it.tag);
-          const dueInfo = formatDeadlineDisplay(it.dueDate, it.dueTime);
-          const dueTxt = dueInfo ? ` · ⏰ ${dueInfo.label}` : '';
-          lines.push(`${it.done ? '[x]' : '[ ]'} ${it.text} (${tagObj.label}${dueTxt})`);
-        });
-        const textOut = lines.join('\n');
-
-        const ta = document.createElement('textarea');
-        ta.value = textOut;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
         try {
-          document.execCommand('copy');
-          showToast('Liste copiée dans le presse-papiers !');
+          if (authMode === 'login') {
+            await signInWithEmailAndPassword(auth, email, password);
+          } else {
+            await createUserWithEmailAndPassword(auth, email, password);
+          }
         } catch (err) {
-          showToast('Impossible de copier automatiquement.');
-        }
-        ta.remove();
-      });
-
-      // Exporter JSON
-      document.getElementById('exportJsonBtn').addEventListener('click', () => {
-        const exportObj = {
-          exportedAt: new Date().toISOString(),
-          userTags,
-          lists: lists.map(l => ({
-            id: l.id,
-            title: l.title,
-            autoSort: Boolean(l.autoSort),
-            items: itemsMapToArray(l)
-          }))
-        };
-        const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `checklist-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        showToast('Sauvegarde JSON téléchargée.');
-      });
-
-      // Importer JSON
-      const fileInput = document.getElementById('importFileInput');
-      document.getElementById('importJsonBtn').addEventListener('click', () => fileInput.click());
-      fileInput.addEventListener('change', async (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        try {
-          const content = await file.text();
-          const parsed = JSON.parse(content);
-          if (!parsed || !Array.isArray(parsed.lists)) {
-            throw new Error('Format JSON invalide');
-          }
-          if (Array.isArray(parsed.userTags) && parsed.userTags.length > 0) {
-            userTags = normalizeTagsArray(parsed.userTags);
-            populateTagSelects(!hasUserPickedAddTag);
-            await persistUserTags();
-          }
-          for (const importedList of parsed.lists) {
-            const map = importedList.itemsMap || arrayToItemsMap(importedList.items);
-            await createListInStore(importedList.title || 'Liste importée', map);
-          }
-          showToast(`${parsed.lists.length} liste(s) importée(s) avec succès !`);
-        } catch (err) {
-          showToast('Fichier JSON invalide ou illisible.');
+          feedbackEl.textContent = translateFirebaseError(err);
+          feedbackEl.className = 'auth-feedback error';
+          feedbackEl.classList.remove('hidden');
         } finally {
-          fileInput.value = '';
+          submitBtn.disabled = false;
         }
       });
 
-      // Indicateur réseau en direct
-      window.addEventListener('online', () => {
-        if (currentUser && !isLocalMode) setSyncStatus('live', 'En direct');
-      });
-      window.addEventListener('offline', () => {
-        if (currentUser && !isLocalMode) setSyncStatus('offline', 'Hors-ligne');
+      document.getElementById('localModeBtn').addEventListener('click', () => {
+        isLocalMode = true;
+        currentUser = null;
+        stopRealtimeSync();
+        loadLocalOfflineState();
+        populateTagSelects();
+        document.getElementById('userEmailDisplay').textContent = 'Mode local hors-ligne';
+        setSyncBadge('offline', 'Local');
+        document.getElementById('migrationBanner').classList.add('hidden');
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('appScreen').classList.remove('hidden');
+        render();
+        syncRemindersToIndexedDB();
+        checkDueTaskNotifications();
       });
     }
 
     // =========================================================================
-    // DÉBUT BLOC JS : DÉMARRAGE DE L'APPLICATION & OBSERVATEUR D'AUTHENTIFICATION
+    // DÉBUT BLOC JS : DÉMARRAGE DE L'APPLICATION
     // =========================================================================
-    loadNotifPrefs();
     applyTheme(SafeStorage.getItem(THEME_KEY) || 'dark');
-    updateNotifHeaderButton();
+    loadLocalTags();
+    loadNotifPrefs();
+    populateTagSelects();
+    updateNotifHeaderIndicator();
     initAuthHandlers();
     initAppHandlers();
-    startNotificationScheduler();
+
+    if (dueCheckIntervalId) clearInterval(dueCheckIntervalId);
+    dueCheckIntervalId = setInterval(() => {
+      checkDueTaskNotifications();
+    }, 20000);
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        checkDueTaskNotifications();
+      }
+    });
+
+    window.addEventListener('online', () => {
+      if (currentUser && !isLocalMode) setSyncBadge('live', 'En direct');
+    });
+    window.addEventListener('offline', () => {
+      setSyncBadge('offline', 'Hors-ligne');
+    });
 
     onAuthStateChanged(auth, (user) => {
+      document.getElementById('loaderScreen').classList.add('hidden');
+
       if (user) {
-        isLocalMode = false;
         currentUser = user;
-        switchToAppScreen({
-          emailLabel: user.email || 'Compte connecté',
-          offlineMode: false
-        });
-        startFirestoreSync(user);
-        checkLegacyLocalMigration();
+        isLocalMode = false;
+        document.getElementById('userEmailDisplay').textContent = user.email || 'Compte connecté';
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('appScreen').classList.remove('hidden');
+
+        const legacy = detectLegacyLocalLists();
+        if (legacy) {
+          document.getElementById('migrationBanner').classList.remove('hidden');
+        } else {
+          document.getElementById('migrationBanner').classList.add('hidden');
+        }
+
+        startRealtimeSync(user);
       } else {
         currentUser = null;
-        stopFirestoreSync();
         if (!isLocalMode) {
-          switchToAuthScreen();
-          checkDueTaskNotifications();
+          stopRealtimeSync();
+          document.getElementById('appScreen').classList.add('hidden');
+          document.getElementById('authScreen').classList.remove('hidden');
         }
       }
     });
     // =========================================================================
-    // FIN BLOC JS : DÉMARRAGE DE L'APPLICATION & OBSERVATEUR D'AUTHENTIFICATION
+    // FIN BLOC JS : DÉMARRAGE DE L'APPLICATION
     // =========================================================================
   </script>
 
   <!-- Enregistrement du Service Worker PWA si hébergé en HTTPS -->
   <script>
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      window.addEventListener('load', async () => {
+        try {
+          const reg = await navigator.serviceWorker.register('./sw.js');
+          if ('periodicSync' in reg) {
+            try {
+              const status = await navigator.permissions.query({ name: 'periodic-background-sync' });
+              if (status.state === 'granted') {
+                await reg.periodicSync.register('checklist-due-check', {
+                  minInterval: 15 * 60 * 1000
+                });
+              }
+            } catch (e) {}
+          }
+        } catch (err) {}
       });
     }
   </script>
