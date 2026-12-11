@@ -47,13 +47,15 @@
       --shadow-card: 0 4px 20px -2px rgba(15, 23, 42, 0.08);
       --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
 
-      /* Couleurs des 6 étiquettes */
-      --cat-general-bg: #e2e8f0; --cat-general-fg: #334155;
-      --cat-urgent-bg: #fee2e2;  --cat-urgent-fg: #b91c1c;
-      --cat-courses-bg: #fef3c7; --cat-courses-fg: #b45309;
-      --cat-maison-bg: #dcfce7;  --cat-maison-fg: #15803d;
-      --cat-travail-bg: #dbeafe; --cat-travail-fg: #1d4ed8;
-      --cat-perso-bg: #f3e8ff;   --cat-perso-fg: #7e22ce;
+      /* Palette des 8 couleurs disponibles pour les types/étiquettes */
+      --tag-slate-bg: #e2e8f0;   --tag-slate-fg: #334155;
+      --tag-red-bg: #fee2e2;     --tag-red-fg: #b91c1c;
+      --tag-amber-bg: #fef3c7;   --tag-amber-fg: #b45309;
+      --tag-emerald-bg: #dcfce7; --tag-emerald-fg: #15803d;
+      --tag-blue-bg: #dbeafe;    --tag-blue-fg: #1d4ed8;
+      --tag-purple-bg: #f3e8ff;  --tag-purple-fg: #7e22ce;
+      --tag-pink-bg: #fce7f3;    --tag-pink-fg: #be185d;
+      --tag-cyan-bg: #cffafe;    --tag-cyan-fg: #0e7490;
     }
 
     [data-theme="dark"] {
@@ -80,12 +82,14 @@
       --shadow-card: 0 8px 28px -4px rgba(0, 0, 0, 0.45);
       --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
 
-      --cat-general-bg: rgba(148, 163, 184, 0.2); --cat-general-fg: #cbd5e1;
-      --cat-urgent-bg: rgba(239, 68, 68, 0.24);   --cat-urgent-fg: #fca5a5;
-      --cat-courses-bg: rgba(245, 158, 11, 0.24); --cat-courses-fg: #fcd34d;
-      --cat-maison-bg: rgba(16, 185, 129, 0.24);  --cat-maison-fg: #6ee7b7;
-      --cat-travail-bg: rgba(59, 130, 246, 0.24); --cat-travail-fg: #93c5fd;
-      --cat-perso-bg: rgba(168, 85, 247, 0.28);   --cat-perso-fg: #d8b4fe;
+      --tag-slate-bg: rgba(148, 163, 184, 0.2);   --tag-slate-fg: #cbd5e1;
+      --tag-red-bg: rgba(239, 68, 68, 0.24);      --tag-red-fg: #fca5a5;
+      --tag-amber-bg: rgba(245, 158, 11, 0.24);   --tag-amber-fg: #fcd34d;
+      --tag-emerald-bg: rgba(16, 185, 129, 0.24); --tag-emerald-fg: #6ee7b7;
+      --tag-blue-bg: rgba(59, 130, 246, 0.24);    --tag-blue-fg: #93c5fd;
+      --tag-purple-bg: rgba(168, 85, 247, 0.28);  --tag-purple-fg: #d8b4fe;
+      --tag-pink-bg: rgba(236, 72, 153, 0.25);    --tag-pink-fg: #f9a8d4;
+      --tag-cyan-bg: rgba(6, 182, 212, 0.24);     --tag-cyan-fg: #67e8f9;
     }
     /* ===================================================================== */
     /* FIN BLOC CSS : DESIGN TOKENS & THÈMES                                 */
@@ -894,8 +898,27 @@
 
     .add-row-bottom {
       display: flex;
-      gap: 8px;
+      gap: 6px;
       flex-shrink: 0;
+    }
+
+    .btn-manage-tags {
+      width: 40px;
+      min-height: 40px;
+      border-radius: 10px;
+      background-color: var(--bg-control);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .btn-manage-tags:hover {
+      background-color: var(--bg-control-hover);
+      color: var(--primary);
+      border-color: var(--primary);
     }
 
     .custom-select {
@@ -1183,12 +1206,14 @@
       white-space: nowrap;
     }
 
-    .cat-general { background-color: var(--cat-general-bg); color: var(--cat-general-fg); }
-    .cat-urgent  { background-color: var(--cat-urgent-bg);  color: var(--cat-urgent-fg); }
-    .cat-courses { background-color: var(--cat-courses-bg); color: var(--cat-courses-fg); }
-    .cat-maison  { background-color: var(--cat-maison-bg);  color: var(--cat-maison-fg); }
-    .cat-travail { background-color: var(--cat-travail-bg); color: var(--cat-travail-fg); }
-    .cat-perso   { background-color: var(--cat-perso-bg);   color: var(--cat-perso-fg); }
+    .tag-slate   { background-color: var(--tag-slate-bg);   color: var(--tag-slate-fg); }
+    .tag-red     { background-color: var(--tag-red-bg);     color: var(--tag-red-fg); }
+    .tag-amber   { background-color: var(--tag-amber-bg);   color: var(--tag-amber-fg); }
+    .tag-emerald { background-color: var(--tag-emerald-bg); color: var(--tag-emerald-fg); }
+    .tag-blue    { background-color: var(--tag-blue-bg);    color: var(--tag-blue-fg); }
+    .tag-purple  { background-color: var(--tag-purple-bg);  color: var(--tag-purple-fg); }
+    .tag-pink    { background-color: var(--tag-pink-bg);    color: var(--tag-pink-fg); }
+    .tag-cyan    { background-color: var(--tag-cyan-bg);    color: var(--tag-cyan-fg); }
 
     .inline-edit-form {
       flex: 1;
@@ -1453,6 +1478,125 @@
     .btn-modal-confirm.danger {
       background-color: var(--danger);
     }
+
+    /* Styles de la modale de gestion des types/étiquettes */
+    .tags-modal-dialog {
+      max-width: 430px;
+      max-height: 86vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tags-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .tag-create-box {
+      background-color: var(--bg-app);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tag-create-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .tag-create-input {
+      flex: 1;
+      min-width: 0;
+      font-size: 16px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border-color);
+      background-color: var(--bg-control);
+    }
+
+    .tag-create-input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .color-swatches {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .color-swatch-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease;
+    }
+
+    .color-swatch-btn.selected {
+      border-color: var(--text-primary);
+      transform: scale(1.12);
+    }
+
+    .tags-manager-list {
+      list-style: none;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-right: 2px;
+      margin-bottom: 12px;
+    }
+
+    .tag-manager-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background-color: var(--bg-task);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .tag-manager-edit-box {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tag-manager-edit-top {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tag-manager-edit-input {
+      flex: 1;
+      min-width: 0;
+      font-size: 16px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1.5px solid var(--primary);
+      background-color: var(--bg-control);
+    }
+
+    .tag-row-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
     /* ===================================================================== */
     /* FIN BLOC CSS : ACTIONS GROUPÉES, TOASTS & MODALE                      */
     /* ===================================================================== */
@@ -1624,14 +1768,10 @@
       <form id="addTaskForm" class="add-form">
         <input type="text" id="newTaskInput" class="add-input" placeholder="Ajouter une nouvelle tâche..." autocomplete="off" required>
         <div class="add-row-bottom">
-          <select id="newTaskCategory" class="custom-select" aria-label="Étiquette">
-            <option value="general">Général</option>
-            <option value="urgent">Urgent</option>
-            <option value="courses">Courses</option>
-            <option value="maison">Maison</option>
-            <option value="travail">Travail</option>
-            <option value="perso">Perso</option>
-          </select>
+          <select id="newTaskCategory" class="custom-select" aria-label="Type de tâche"></select>
+          <button type="button" id="manageTagsBtn" class="btn-manage-tags" title="Gérer les types" aria-label="Gérer les types">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+          </button>
           <button type="submit" class="btn-submit-task">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
             Ajouter
@@ -1648,15 +1788,7 @@
         </div>
 
         <div class="secondary-filters-grid">
-          <select id="categoryFilterSelect" class="custom-select" aria-label="Filtrer par étiquette">
-            <option value="all">Toutes étiquettes</option>
-            <option value="general">Général</option>
-            <option value="urgent">Urgent</option>
-            <option value="courses">Courses</option>
-            <option value="maison">Maison</option>
-            <option value="travail">Travail</option>
-            <option value="perso">Perso</option>
-          </select>
+          <select id="categoryFilterSelect" class="custom-select" aria-label="Filtrer par type"></select>
 
           <div class="search-wrapper">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -1665,26 +1797,28 @@
         </div>
       </div>
 
+      <!-- Option de tri automatique -->
       <label class="auto-bottom-label">
         <input type="checkbox" id="moveCompletedBottomCheck">
-        <span>Déplacer automatiquement les tâches cochées en bas de liste</span>
+        Déplacer automatiquement les tâches cochées en bas de liste
       </label>
 
       <!-- Liste des tâches -->
       <ul id="taskList" class="task-list"></ul>
     </main>
 
-    <!-- Actions groupées & Export -->
+    <!-- Actions groupées, gestion des types & export -->
     <footer class="footer-card">
-      <div class="footer-section-title">Actions groupées</div>
+      <div class="footer-section-title">Actions sur la liste</div>
       <div class="actions-wrap">
         <button type="button" id="checkAllBtn" class="btn-pill-action">Tout cocher</button>
         <button type="button" id="uncheckAllBtn" class="btn-pill-action">Tout décocher</button>
         <button type="button" id="deleteCompletedBtn" class="btn-pill-action danger">Supprimer les cochées</button>
       </div>
 
-      <div class="footer-section-title">Sauvegarde & Export</div>
+      <div class="footer-section-title">Personnalisation & Export</div>
       <div class="actions-wrap">
+        <button type="button" id="footerManageTagsBtn" class="btn-pill-action">Gérer les types</button>
         <button type="button" id="copyTextBtn" class="btn-pill-action">Copier en texte</button>
         <button type="button" id="exportJsonBtn" class="btn-pill-action">Exporter JSON</button>
         <button type="button" id="importJsonBtn" class="btn-pill-action">Importer JSON</button>
@@ -1704,17 +1838,37 @@
       <h3 id="modalTitle" class="modal-title"></h3>
       <p id="modalDesc" class="modal-desc"></p>
       <input type="text" id="modalInput" class="modal-input" style="display: none;">
-      <select id="modalCategorySelect" class="custom-select modal-select" style="display: none;" aria-label="Étiquette de la tâche">
-        <option value="general">Général</option>
-        <option value="urgent">Urgent</option>
-        <option value="courses">Courses</option>
-        <option value="maison">Maison</option>
-        <option value="travail">Travail</option>
-        <option value="perso">Perso</option>
-      </select>
+      <select id="modalCategorySelect" class="custom-select modal-select" style="display: none;" aria-label="Type de la tâche"></select>
       <div class="modal-footer">
         <button type="button" id="modalCancelBtn" class="btn-pill-action">Annuler</button>
         <button type="button" id="modalConfirmBtn" class="btn-modal-confirm">Confirmer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modale dédiée à la création / modification / suppression des types -->
+  <div id="tagsManagerModal" class="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-dialog tags-modal-dialog">
+      <div class="tags-modal-header">
+        <h3 class="modal-title" style="margin-bottom: 0;">Gérer les types</h3>
+        <button type="button" id="closeTagsModalX" class="btn-task-icon" aria-label="Fermer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <p class="modal-desc">Créez, renommez ou supprimez vos étiquettes (synchronisées sur tous vos appareils).</p>
+
+      <form id="createTagForm" class="tag-create-box">
+        <div class="tag-create-row">
+          <input type="text" id="newTagLabelInput" class="tag-create-input" placeholder="Nouveau type (ex. : Santé, Sport...)" maxlength="28" required>
+          <button type="submit" class="btn-modal-confirm">+ Créer</button>
+        </div>
+        <div id="newTagColorSwatches" class="color-swatches" aria-label="Choisir une couleur"></div>
+      </form>
+
+      <ul id="tagsManagerList" class="tags-manager-list"></ul>
+
+      <div class="modal-footer">
+        <button type="button" id="closeTagsModalBtn" class="btn-pill-action">Fermer</button>
       </div>
     </div>
   </div>
@@ -1825,20 +1979,35 @@
     // =========================================================================
     const LEGACY_LOCAL_KEYS = ['checklist_pwa_state_v1', 'checklist_app_state_v1'];
     const LOCAL_OFFLINE_KEY = 'checklist_local_mode_state_v1';
+    const LOCAL_TAGS_KEY = 'checklist_local_tags_v1';
     const THEME_KEY = 'checklist_pwa_theme_v1';
+    const USER_TAGS_DOC_ID = '__user_tags__';
 
-    const CATEGORIES = {
-      general: { label: 'Général', cls: 'cat-general' },
-      urgent:  { label: 'Urgent',  cls: 'cat-urgent' },
-      courses: { label: 'Courses', cls: 'cat-courses' },
-      maison:  { label: 'Maison',  cls: 'cat-maison' },
-      travail: { label: 'Travail', cls: 'cat-travail' },
-      perso:   { label: 'Perso',   cls: 'cat-perso' }
+    const TAG_COLORS = {
+      slate:   { label: 'Gris',      cls: 'tag-slate',   dot: '#64748b' },
+      red:     { label: 'Rouge',     cls: 'tag-red',     dot: '#ef4444' },
+      amber:   { label: 'Orange',    cls: 'tag-amber',   dot: '#f59e0b' },
+      emerald: { label: 'Vert',      cls: 'tag-emerald', dot: '#10b981' },
+      blue:    { label: 'Bleu',      cls: 'tag-blue',    dot: '#3b82f6' },
+      purple:  { label: 'Violet',    cls: 'tag-purple',  dot: '#a855f7' },
+      pink:    { label: 'Rose',      cls: 'tag-pink',    dot: '#ec4899' },
+      cyan:    { label: 'Turquoise', cls: 'tag-cyan',    dot: '#06b6d4' }
     };
 
+    const DEFAULT_TAGS = [
+      { id: 'general', label: 'Général', color: 'slate' },
+      { id: 'urgent',  label: 'Urgent',  color: 'red' },
+      { id: 'courses', label: 'Courses', color: 'amber' },
+      { id: 'maison',  label: 'Maison',  color: 'emerald' },
+      { id: 'travail', label: 'Travail', color: 'blue' },
+      { id: 'perso',   label: 'Perso',   color: 'purple' }
+    ];
+
+    let userTags = DEFAULT_TAGS.map(t => ({ ...t }));
     let currentUser = null;
     let isLocalOnlyMode = false;
     let unsubscribeLists = null;
+    let unsubscribeTags = null;
     let lists = [];
     let activeListId = null;
     let statusFilter = 'all';
@@ -1849,6 +2018,8 @@
     let initialSnapshotHandled = false;
     let recentlyChangedItemIds = new Set();
     let flashClearTimer = null;
+    let newTagSelectedColor = 'blue';
+    let editingTagId = null;
     // =========================================================================
     // FIN BLOC JS : CONSTANTES & ÉTAT DE L'APPLICATION
     // =========================================================================
@@ -1933,7 +2104,8 @@
 
         if (showCategory) {
           catEl.style.display = 'block';
-          catEl.value = CATEGORIES[defaultCategory] ? defaultCategory : 'general';
+          const fallbackId = userTags[0] ? userTags[0].id : 'general';
+          catEl.value = userTags.some(t => t.id === defaultCategory) ? defaultCategory : fallbackId;
         } else {
           catEl.style.display = 'none';
         }
@@ -2109,6 +2281,13 @@
         unsubscribeLists();
         unsubscribeLists = null;
       }
+      if (unsubscribeTags) {
+        unsubscribeTags();
+        unsubscribeTags = null;
+      }
+
+      loadLocalTags();
+      populateTagSelects();
 
       const raw = SafeStorage.getItem(LOCAL_OFFLINE_KEY);
       if (raw) {
@@ -2215,6 +2394,8 @@
           isLocalOnlyMode = false;
           lists = [];
           activeListId = null;
+          userTags = DEFAULT_TAGS.map(t => ({ ...t }));
+          populateTagSelects();
           document.getElementById('appScreen').classList.add('hidden');
           document.getElementById('authScreen').classList.remove('hidden');
           return;
@@ -2229,6 +2410,363 @@
         }
       });
     }
+
+    // =========================================================================
+    // DÉBUT BLOC JS : GESTION DYNAMIQUE DES TYPES / ÉTIQUETTES
+    // =========================================================================
+    function getUserTagsDoc(uidStr) {
+      return doc(db, 'users', uidStr, 'lists', USER_TAGS_DOC_ID);
+    }
+
+    function getUserTagsBackupKey(uidStr) {
+      return `checklist_user_tags_${uidStr}`;
+    }
+
+    function normalizeTagsArray(rawTags) {
+      if (!Array.isArray(rawTags) || rawTags.length === 0) {
+        return DEFAULT_TAGS.map(t => ({ ...t }));
+      }
+      const cleaned = [];
+      const seen = new Set();
+      rawTags.forEach((item, idx) => {
+        if (!item || typeof item !== 'object') return;
+        const id = String(item.id || `tag-${idx}`).trim();
+        const label = String(item.label || '').trim();
+        if (!id || !label || seen.has(id)) return;
+        seen.add(id);
+        const color = TAG_COLORS[item.color] ? item.color : 'slate';
+        cleaned.push({ id, label, color });
+      });
+      return cleaned.length > 0 ? cleaned : DEFAULT_TAGS.map(t => ({ ...t }));
+    }
+
+    function getTagById(tagId) {
+      const found = userTags.find(t => t.id === tagId);
+      if (found) {
+        const palette = TAG_COLORS[found.color] || TAG_COLORS.slate;
+        return { id: found.id, label: found.label, color: found.color, cls: palette.cls };
+      }
+      if (userTags[0]) {
+        const palette = TAG_COLORS[userTags[0].color] || TAG_COLORS.slate;
+        return { id: userTags[0].id, label: userTags[0].label, color: userTags[0].color, cls: palette.cls };
+      }
+      return { id: 'general', label: 'Général', color: 'slate', cls: 'tag-slate' };
+    }
+
+    function loadLocalTags() {
+      const raw = SafeStorage.getItem(LOCAL_TAGS_KEY);
+      if (raw) {
+        try {
+          userTags = normalizeTagsArray(JSON.parse(raw));
+          return;
+        } catch (e) {}
+      }
+      userTags = DEFAULT_TAGS.map(t => ({ ...t }));
+    }
+
+    async function persistUserTags() {
+      if (isLocalOnlyMode) {
+        SafeStorage.setItem(LOCAL_TAGS_KEY, JSON.stringify(userTags));
+        return;
+      }
+      if (!currentUser) return;
+      SafeStorage.setItem(getUserTagsBackupKey(currentUser.uid), JSON.stringify(userTags));
+      try {
+        await setDoc(getUserTagsDoc(currentUser.uid), {
+          tags: userTags,
+          updatedAt: serverTimestamp()
+        });
+      } catch (err) {
+        console.error('Erreur sauvegarde des types Firestore :', err);
+        showToast('Types enregistrés localement, synchronisation en attente...');
+      }
+    }
+
+    function populateTagSelects() {
+      const addSelect = document.getElementById('newTaskCategory');
+      const filterSelect = document.getElementById('categoryFilterSelect');
+      const modalSelect = document.getElementById('modalCategorySelect');
+
+      const prevAddVal = addSelect ? addSelect.value : '';
+      const prevFilterVal = filterSelect ? filterSelect.value : 'all';
+      const prevModalVal = modalSelect ? modalSelect.value : '';
+
+      if (addSelect) {
+        addSelect.innerHTML = '';
+        userTags.forEach(tag => {
+          const opt = document.createElement('option');
+          opt.value = tag.id;
+          opt.textContent = tag.label;
+          addSelect.appendChild(opt);
+        });
+        if (userTags.some(t => t.id === prevAddVal)) {
+          addSelect.value = prevAddVal;
+        } else if (userTags[0]) {
+          addSelect.value = userTags[0].id;
+        }
+      }
+
+      if (filterSelect) {
+        filterSelect.innerHTML = '<option value="all">Tous les types</option>';
+        userTags.forEach(tag => {
+          const opt = document.createElement('option');
+          opt.value = tag.id;
+          opt.textContent = tag.label;
+          filterSelect.appendChild(opt);
+        });
+        if (prevFilterVal === 'all' || userTags.some(t => t.id === prevFilterVal)) {
+          filterSelect.value = prevFilterVal;
+          categoryFilter = prevFilterVal;
+        } else {
+          filterSelect.value = 'all';
+          categoryFilter = 'all';
+        }
+      }
+
+      if (modalSelect) {
+        modalSelect.innerHTML = '';
+        userTags.forEach(tag => {
+          const opt = document.createElement('option');
+          opt.value = tag.id;
+          opt.textContent = tag.label;
+          modalSelect.appendChild(opt);
+        });
+        if (userTags.some(t => t.id === prevModalVal)) {
+          modalSelect.value = prevModalVal;
+        } else if (userTags[0]) {
+          modalSelect.value = userTags[0].id;
+        }
+      }
+    }
+
+    function startTagsListener(user) {
+      if (unsubscribeTags) {
+        unsubscribeTags();
+        unsubscribeTags = null;
+      }
+
+      const cachedRaw = SafeStorage.getItem(getUserTagsBackupKey(user.uid));
+      if (cachedRaw) {
+        try {
+          userTags = normalizeTagsArray(JSON.parse(cachedRaw));
+        } catch (e) {
+          userTags = DEFAULT_TAGS.map(t => ({ ...t }));
+        }
+      } else {
+        userTags = DEFAULT_TAGS.map(t => ({ ...t }));
+      }
+      populateTagSelects();
+
+      unsubscribeTags = onSnapshot(getUserTagsDoc(user.uid), (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          if (Array.isArray(data.tags) && data.tags.length > 0) {
+            userTags = normalizeTagsArray(data.tags);
+            SafeStorage.setItem(getUserTagsBackupKey(user.uid), JSON.stringify(userTags));
+            populateTagSelects();
+            render();
+            if (document.getElementById('tagsManagerModal').classList.contains('open')) {
+              renderTagsManagerList();
+            }
+          }
+        }
+      }, (err) => {
+        console.warn('Écoute des types personnalisés :', err);
+      });
+    }
+
+    function renderColorSwatches(containerEl, selectedColor, onSelect) {
+      containerEl.innerHTML = '';
+      Object.entries(TAG_COLORS).forEach(([colorKey, info]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `color-swatch-btn ${selectedColor === colorKey ? 'selected' : ''}`;
+        btn.style.backgroundColor = info.dot;
+        btn.title = info.label;
+        btn.setAttribute('aria-label', info.label);
+        btn.addEventListener('click', () => onSelect(colorKey));
+        containerEl.appendChild(btn);
+      });
+    }
+
+    function openTagsManagerModal() {
+      editingTagId = null;
+      newTagSelectedColor = 'blue';
+      document.getElementById('newTagLabelInput').value = '';
+      renderColorSwatches(
+        document.getElementById('newTagColorSwatches'),
+        newTagSelectedColor,
+        (c) => {
+          newTagSelectedColor = c;
+          renderColorSwatches(document.getElementById('newTagColorSwatches'), newTagSelectedColor, arguments.callee);
+        }
+      );
+      renderTagsManagerList();
+      document.getElementById('tagsManagerModal').classList.add('open');
+    }
+
+    function closeTagsManagerModal() {
+      editingTagId = null;
+      document.getElementById('tagsManagerModal').classList.remove('open');
+    }
+
+    async function reassignDeletedTagInLists(deletedTagId, fallbackTagId) {
+      const now = Date.now();
+      for (const list of lists) {
+        const updates = {};
+        let hasUpdates = false;
+        Object.values(list.itemsMap || {}).forEach(item => {
+          if (item.tag === deletedTagId) {
+            item.tag = fallbackTagId;
+            item.updatedAt = now;
+            updates[`itemsMap.${item.id}.tag`] = fallbackTagId;
+            updates[`itemsMap.${item.id}.updatedAt`] = now;
+            hasUpdates = true;
+          }
+        });
+        if (hasUpdates) {
+          await atomicUpdateListFields(list.id, updates);
+        }
+      }
+    }
+
+    function renderTagsManagerList() {
+      const ul = document.getElementById('tagsManagerList');
+      ul.innerHTML = '';
+
+      userTags.forEach(tag => {
+        const li = document.createElement('li');
+        li.className = 'tag-manager-row';
+        const palette = TAG_COLORS[tag.color] || TAG_COLORS.slate;
+
+        if (editingTagId === tag.id) {
+          let draftColor = tag.color;
+          const editBox = document.createElement('div');
+          editBox.className = 'tag-manager-edit-box';
+
+          const topRow = document.createElement('div');
+          topRow.className = 'tag-manager-edit-top';
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'tag-manager-edit-input';
+          input.value = tag.label;
+          input.maxLength = 28;
+
+          const saveBtn = document.createElement('button');
+          saveBtn.type = 'button';
+          saveBtn.className = 'btn-inline-save';
+          saveBtn.textContent = 'OK';
+
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.className = 'btn-inline-cancel';
+          cancelBtn.textContent = 'Annuler';
+
+          const swatchBox = document.createElement('div');
+          swatchBox.className = 'color-swatches';
+          const refreshEditSwatches = () => {
+            renderColorSwatches(swatchBox, draftColor, (c) => {
+              draftColor = c;
+              refreshEditSwatches();
+            });
+          };
+          refreshEditSwatches();
+
+          const commitEdit = async () => {
+            const nextLabel = input.value.trim();
+            if (!nextLabel) {
+              input.focus();
+              return;
+            }
+            tag.label = nextLabel;
+            tag.color = draftColor;
+            editingTagId = null;
+            populateTagSelects();
+            render();
+            renderTagsManagerList();
+            await persistUserTags();
+            showToast('Type modifié.');
+          };
+
+          saveBtn.addEventListener('click', commitEdit);
+          cancelBtn.addEventListener('click', () => {
+            editingTagId = null;
+            renderTagsManagerList();
+          });
+          input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); commitEdit(); }
+            if (e.key === 'Escape') { e.preventDefault(); editingTagId = null; renderTagsManagerList(); }
+          });
+
+          topRow.appendChild(input);
+          topRow.appendChild(saveBtn);
+          topRow.appendChild(cancelBtn);
+          editBox.appendChild(topRow);
+          editBox.appendChild(swatchBox);
+          li.appendChild(editBox);
+          setTimeout(() => { input.focus(); input.select(); }, 20);
+        } else {
+          const pill = document.createElement('span');
+          pill.className = `cat-pill ${palette.cls}`;
+          pill.style.fontSize = '0.82rem';
+          pill.style.padding = '4px 10px';
+          pill.textContent = tag.label;
+
+          const actions = document.createElement('div');
+          actions.className = 'tag-row-actions';
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn-task-icon';
+          editBtn.title = 'Modifier ce type';
+          editBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
+          editBtn.addEventListener('click', () => {
+            editingTagId = tag.id;
+            renderTagsManagerList();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-task-icon delete';
+          delBtn.title = 'Supprimer ce type';
+          delBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
+          delBtn.addEventListener('click', async () => {
+            if (userTags.length <= 1) {
+              showToast('Vous devez conserver au moins un type.');
+              return;
+            }
+            const ok = await openModal({
+              title: 'Supprimer ce type ?',
+              desc: `Supprimer le type « ${tag.label} » ? Les tâches associées seront basculées sur le premier type disponible.`,
+              confirmText: 'Supprimer',
+              isDanger: true
+            });
+            if (!ok) return;
+
+            userTags = userTags.filter(t => t.id !== tag.id);
+            const fallbackId = userTags[0].id;
+            populateTagSelects();
+            await reassignDeletedTagInLists(tag.id, fallbackId);
+            render();
+            renderTagsManagerList();
+            await persistUserTags();
+            showToast(`Type « ${tag.label} » supprimé.`);
+          });
+
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+          li.appendChild(pill);
+          li.appendChild(actions);
+        }
+
+        ul.appendChild(li);
+      });
+    }
+    // =========================================================================
+    // FIN BLOC JS : GESTION DYNAMIQUE DES TYPES / ÉTIQUETTES
+    // =========================================================================
+
     // =========================================================================
     // DÉBUT BLOC JS : SYNCHRONISATION FIRESTORE TEMPS RÉEL (ATOMIC ITEMS_MAP)
     // =========================================================================
@@ -2257,11 +2795,11 @@
         Object.entries(data.itemsMap).forEach(([key, item], idx) => {
           if (!item || typeof item !== 'object') return;
           const itemId = item.id || key;
-          const tag = item.tag || item.category || 'general';
+          const rawTag = item.tag || item.category || (userTags[0] ? userTags[0].id : 'general');
           itemsMap[itemId] = {
             id: itemId,
             text: String(item.text || ''),
-            tag: CATEGORIES[tag] ? tag : 'general',
+            tag: String(rawTag),
             done: Boolean(item.done),
             order: typeof item.order === 'number' ? item.order : idx,
             updatedAt: item.updatedAt || Date.now()
@@ -2271,11 +2809,11 @@
         needsSchemaMigration = true;
         data.items.forEach((item, idx) => {
           const itemId = item.id || uid('t');
-          const tag = item.tag || item.category || 'general';
+          const rawTag = item.tag || item.category || (userTags[0] ? userTags[0].id : 'general');
           itemsMap[itemId] = {
             id: itemId,
             text: String(item.text || ''),
-            tag: CATEGORIES[tag] ? tag : 'general',
+            tag: String(rawTag),
             done: Boolean(item.done !== undefined ? item.done : item.completed),
             order: typeof item.order === 'number' ? item.order : idx,
             updatedAt: Date.now()
@@ -2400,7 +2938,9 @@
       unsubscribeLists = onSnapshot(q, { includeMetadataChanges: true }, async (snapshot) => {
         updateSyncStatus(snapshot.metadata);
 
-        if (snapshot.empty) {
+        const listDocs = snapshot.docs.filter(d => d.id !== USER_TAGS_DOC_ID);
+
+        if (listDocs.length === 0) {
           if (!initialSnapshotHandled && !snapshot.metadata.fromCache) {
             initialSnapshotHandled = true;
             const legacy = detectLegacyLocalLists();
@@ -2417,6 +2957,7 @@
 
         if (!snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites && initialSnapshotHandled) {
           snapshot.docChanges().forEach(change => {
+            if (change.doc.id === USER_TAGS_DOC_ID) return;
             if (change.type === 'added' || change.type === 'modified') {
               const newData = change.doc.data();
               const newMap = newData.itemsMap || {};
@@ -2441,7 +2982,7 @@
         }
 
         initialSnapshotHandled = true;
-        lists = snapshot.docs.map((docSnap, idx) => {
+        lists = listDocs.map((docSnap, idx) => {
           const normalized = normalizeListObject(docSnap.id, docSnap.data(), idx);
           if (normalized.needsSchemaMigration && !snapshot.metadata.fromCache) {
             updateDoc(getUserListDoc(user.uid, docSnap.id), {
@@ -2646,7 +3187,7 @@
         textSpan.textContent = task.text;
         textSpan.addEventListener('click', () => promptEditTask(activeList, task));
 
-        const cat = CATEGORIES[task.tag] || CATEGORIES.general;
+        const cat = getTagById(task.tag);
         const pill = document.createElement('span');
         pill.className = `cat-pill ${cat.cls}`;
         pill.textContent = cat.label;
@@ -2838,6 +3379,7 @@
     function exportJson() {
       const payload = {
         exportedAt: new Date().toISOString(),
+        tags: userTags,
         lists: lists.map(l => ({
           id: l.id,
           name: l.name,
@@ -2864,6 +3406,12 @@
         try {
           const data = JSON.parse(e.target.result);
           if (!data || !Array.isArray(data.lists) || data.lists.length === 0) throw new Error();
+
+          if (Array.isArray(data.tags) && data.tags.length > 0) {
+            userTags = normalizeTagsArray(data.tags);
+            populateTagSelects();
+            await persistUserTags();
+          }
 
           if (isLocalOnlyMode) {
             data.lists.forEach((oldList, idx) => {
@@ -2894,6 +3442,37 @@
     // =========================================================================
     function initAppHandlers() {
       document.getElementById('forceUpdateBtn').addEventListener('click', forceAppUpdate);
+      document.getElementById('manageTagsBtn').addEventListener('click', openTagsManagerModal);
+      document.getElementById('footerManageTagsBtn').addEventListener('click', openTagsManagerModal);
+      document.getElementById('closeTagsModalBtn').addEventListener('click', closeTagsManagerModal);
+      document.getElementById('closeTagsModalX').addEventListener('click', closeTagsManagerModal);
+      document.getElementById('tagsManagerModal').addEventListener('click', (e) => {
+        if (e.target.id === 'tagsManagerModal') closeTagsManagerModal();
+      });
+
+      document.getElementById('createTagForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const input = document.getElementById('newTagLabelInput');
+        const label = input.value.trim();
+        if (!label) return;
+        if (userTags.some(t => t.label.toLowerCase() === label.toLowerCase())) {
+          showToast('Un type portant ce nom existe déjà.');
+          input.focus();
+          return;
+        }
+        const newTag = {
+          id: uid('tag'),
+          label,
+          color: newTagSelectedColor
+        };
+        userTags.push(newTag);
+        input.value = '';
+        populateTagSelects();
+        document.getElementById('newTaskCategory').value = newTag.id;
+        renderTagsManagerList();
+        await persistUserTags();
+        showToast(`Type « ${label} » créé.`);
+      });
 
       const toggleTheme = () => {
         const cur = document.documentElement.getAttribute('data-theme');
@@ -3174,6 +3753,7 @@
     // DÉBUT BLOC JS : DÉMARRAGE & OBSERVATEUR D'AUTHENTIFICATION
     // =========================================================================
     applyTheme(SafeStorage.getItem(THEME_KEY) || 'dark');
+    populateTagSelects();
     updateSyncStatus();
     initAuthHandlers();
     initAppHandlers();
@@ -3188,6 +3768,7 @@
         document.getElementById('appScreen').classList.remove('hidden');
         document.getElementById('userEmailDisplay').textContent = user.email || '';
         updateSyncStatus();
+        startTagsListener(user);
         startFirestoreListener(user);
       } else if (!isLocalOnlyMode) {
         currentUser = null;
@@ -3195,8 +3776,14 @@
           unsubscribeLists();
           unsubscribeLists = null;
         }
+        if (unsubscribeTags) {
+          unsubscribeTags();
+          unsubscribeTags = null;
+        }
         lists = [];
         activeListId = null;
+        userTags = DEFAULT_TAGS.map(t => ({ ...t }));
+        populateTagSelects();
         document.getElementById('migrationBanner').classList.add('hidden');
         document.getElementById('appScreen').classList.add('hidden');
         document.getElementById('authScreen').classList.remove('hidden');
