@@ -1904,8 +1904,6 @@
       deleteDoc,
       deleteField,
       onSnapshot,
-      query,
-      orderBy,
       serverTimestamp,
       writeBatch
     } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
@@ -1987,7 +1985,8 @@
     const LOCAL_OFFLINE_KEY = 'checklist_local_mode_state_v1';
     const LOCAL_TAGS_KEY = 'checklist_local_tags_v1';
     const THEME_KEY = 'checklist_pwa_theme_v1';
-    const USER_TAGS_DOC_ID = '__user_tags__';
+    // ID valide sans double underscore (Firestore interdit les IDs de type __...__)
+    const USER_TAGS_DOC_ID = 'system_user_tags';
 
     const TAG_COLORS = {
       slate:   { label: 'Gris',      cls: 'tag-slate',   dot: '#64748b' },
@@ -2476,6 +2475,19 @@
       return [];
     }
 
+    function extractTimestampMs(data) {
+      if (!data) return 0;
+      if (typeof data.createdAtMs === 'number') return data.createdAtMs;
+      if (data.createdAt && typeof data.createdAt.toMillis === 'function') {
+        return data.createdAt.toMillis();
+      }
+      if (typeof data.createdAt === 'number') return data.createdAt;
+      if (data.updatedAt && typeof data.updatedAt.toMillis === 'function') {
+        return data.updatedAt.toMillis();
+      }
+      return 0;
+    }
+
     function getActiveList() {
       if (!lists.length) return null;
       let found = lists.find(l => l.id === activeListId);
@@ -2560,7 +2572,7 @@
       populateTagSelects(!hasUserPickedAddTag);
       setSyncStatus('syncing', 'Connexion...');
 
-      // 1. Écoute temps réel du document dédié aux types personnalisés
+      // 1. Écoute temps réel du document dédié aux types personnalisés (ID valide sans __)
       unsubscribeTags = onSnapshot(
         getUserTagsDoc(user.uid),
         { includeMetadataChanges: true },
@@ -2586,12 +2598,13 @@
         }
       );
 
-      // 2. Écoute temps réel des listes de l'utilisateur
+      // 2. Écoute temps réel de TOUTES les listes de l'utilisateur
+      // IMPORTANT : pas de orderBy() côté Firestore afin de ne jamais masquer
+      // les anciennes listes créées sans le champ createdAtMs.
       const listsCol = collection(db, 'users', user.uid, 'lists');
-      const qLists = query(listsCol, orderBy('createdAtMs', 'asc'));
 
       unsubscribeLists = onSnapshot(
-        qLists,
+        listsCol,
         { includeMetadataChanges: true },
         async (snapshot) => {
           const isFromCache = snapshot.metadata.fromCache;
@@ -2610,7 +2623,7 @@
           let newestReplicatedTs = lastTagsTimestamp;
 
           snapshot.forEach((docSnap) => {
-            if (docSnap.id === USER_TAGS_DOC_ID) return;
+            if (docSnap.id === USER_TAGS_DOC_ID || docSnap.id === '__user_tags__') return;
             const data = docSnap.data() || {};
             if (data.isSystemTagsDoc) return;
 
@@ -2627,7 +2640,7 @@
               : arrayToItemsMap(data.items);
 
             // Détection des tâches modifiées depuis un autre appareil pour le flash visuel
-            if (!snapshot.metadata.fromCache && !hasPending) {
+            if (!isFromCache && !hasPending) {
               Object.values(itemsMap).forEach((item) => {
                 if (!item || !item.id) return;
                 const sig = `${item.text}|${item.done}|${item.tag}|${item.order}`;
@@ -2652,10 +2665,13 @@
               id: docSnap.id,
               title: data.title || 'Liste sans titre',
               autoSort: Boolean(data.autoSort),
-              createdAtMs: Number(data.createdAtMs || Date.now()),
+              createdAtMs: extractTimestampMs(data),
               itemsMap
             });
           });
+
+          // Tri côté client (les anciennes listes sans timestamp sont placées en premier)
+          nextLists.sort((a, b) => (a.createdAtMs - b.createdAtMs) || a.title.localeCompare(b.title));
 
           if (newestReplicatedTags) {
             lastTagsTimestamp = newestReplicatedTs;
@@ -2667,8 +2683,8 @@
             }
           }
 
-          // Création automatique d'une liste vierge si l'utilisateur n'en a aucune
-          if (nextLists.length === 0 && !isCreatingDefaultList) {
+          // Création d'une liste vierge uniquement si le serveur confirme 0 liste existante
+          if (nextLists.length === 0 && !isFromCache && !isCreatingDefaultList) {
             isCreatingDefaultList = true;
             try {
               const def = createDefaultListObject('Ma liste du jour');
@@ -2694,7 +2710,9 @@
 
           lists = nextLists;
           if (!lists.some(l => l.id === activeListId) && lists.length > 0) {
-            activeListId = lists[0].id;
+            // Prioriser la première liste contenant déjà des tâches si disponible
+            const nonEmpty = lists.find(l => Object.keys(l.itemsMap || {}).length > 0);
+            activeListId = nonEmpty ? nonEmpty.id : lists[0].id;
           }
           render();
         },
@@ -3408,10 +3426,13 @@
       editingTagId = null;
       setTagsFeedback('', '');
       const swatchesEl = document.getElementById('newTagColorSwatches');
-      renderColorSwatches(swatchesEl, newTagSelectedColor, (picked) => {
-        newTagSelectedColor = picked;
-        renderColorSwatches(swatchesEl, newTagSelectedColor, arguments.callee);
-      });
+      const refreshNewSwatches = () => {
+        renderColorSwatches(swatchesEl, newTagSelectedColor, (picked) => {
+          newTagSelectedColor = picked;
+          refreshNewSwatches();
+        });
+      };
+      refreshNewSwatches();
       renderTagsManagerList();
       document.getElementById('tagsManagerModal').classList.add('open');
     }
