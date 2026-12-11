@@ -6,7 +6,7 @@
   <title>Ma Checklist</title>
 
   <!-- ===================================================================== -->
-  <!-- CONFIGURATION PWA (manifest.json, couleurs & compatibilité iOS)       -->
+  <!-- DÉBUT BLOC PWA (manifest.json, couleurs & compatibilité iOS)          -->
   <!-- ===================================================================== -->
   <link rel="manifest" href="./manifest.json">
   <meta name="theme-color" content="#4f46e5">
@@ -15,11 +15,14 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Checklist">
   <link rel="apple-touch-icon" href="./icon-192.png">
+  <!-- ===================================================================== -->
+  <!-- FIN BLOC PWA                                                          -->
+  <!-- ===================================================================== -->
 
   <style>
-    /* ==========================================================================
-       1. DESIGN TOKENS & THÈMES (Sombre par défaut + Mode Clair)
-       ========================================================================== */
+    /* ===================================================================== */
+    /* DÉBUT BLOC CSS : DESIGN TOKENS & THÈMES (Sombre & Clair)              */
+    /* ===================================================================== */
     :root {
       --bg-app: #f1f5f9;
       --bg-card: #ffffff;
@@ -36,6 +39,9 @@
       --primary-hover: #1d4ed8;
       --primary-soft: rgba(37, 99, 235, 0.12);
       --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.14);
+      --warning: #f59e0b;
+      --warning-soft: rgba(245, 158, 11, 0.16);
       --danger: #ef4444;
       --danger-soft: rgba(239, 68, 68, 0.12);
       --shadow-card: 0 4px 20px -2px rgba(15, 23, 42, 0.08);
@@ -66,6 +72,9 @@
       --primary-hover: #2563eb;
       --primary-soft: rgba(59, 130, 246, 0.18);
       --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.2);
+      --warning: #fbbf24;
+      --warning-soft: rgba(245, 158, 11, 0.22);
       --danger: #f87171;
       --danger-soft: rgba(248, 113, 113, 0.16);
       --shadow-card: 0 8px 28px -4px rgba(0, 0, 0, 0.45);
@@ -78,10 +87,13 @@
       --cat-travail-bg: rgba(59, 130, 246, 0.24); --cat-travail-fg: #93c5fd;
       --cat-perso-bg: rgba(168, 85, 247, 0.28);   --cat-perso-fg: #d8b4fe;
     }
+    /* ===================================================================== */
+    /* FIN BLOC CSS : DESIGN TOKENS & THÈMES                                 */
+    /* ===================================================================== */
 
-    /* ==========================================================================
-       2. RESET & BASE MOBILE-FIRST
-       ========================================================================== */
+    /* ===================================================================== */
+    /* DÉBUT BLOC CSS : RESET & BASE MOBILE-FIRST                            */
+    /* ===================================================================== */
     *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
@@ -115,19 +127,277 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* ==========================================================================
-       3. CONTENEUR PRINCIPAL & EN-TÊTE COMPACT
-       ========================================================================== */
+    /* Taille minimale 16px sur tous les champs pour éviter le zoom iOS/Android */
+    input, select {
+      font-size: 16px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+    /* ===================================================================== */
+    /* FIN BLOC CSS : RESET & BASE MOBILE-FIRST                              */
+    /* ===================================================================== */
+
+    /* ===================================================================== */
+    /* DÉBUT BLOC CSS : CHARGEMENT & ÉCRAN D'AUTHENTIFICATION                */
+    /* ===================================================================== */
+    .loader-screen {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 3.5px solid var(--border-color);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .auth-wrapper {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 14px calc(5.5rem + env(safe-area-inset-bottom));
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 410px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 20px;
+      padding: 24px 20px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .auth-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .auth-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .auth-subtitle {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      margin-bottom: 18px;
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background-color: var(--bg-app);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 18px;
+    }
+
+    .auth-tab-btn {
+      padding: 9px 10px;
+      border-radius: 9px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text-secondary);
+      transition: all 0.15s ease;
+    }
+
+    .auth-tab-btn.active {
+      background-color: var(--bg-control);
+      color: var(--primary);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .auth-input {
+      width: 100%;
+      font-size: 16px;
+      padding: 11px 13px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border-color);
+      background-color: var(--bg-control);
+      transition: border-color 0.15s ease;
+    }
+
+    .auth-input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .password-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .password-wrapper .auth-input {
+      padding-right: 44px;
+    }
+
+    .eye-btn {
+      position: absolute;
+      right: 6px;
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .eye-btn:hover {
+      background-color: var(--bg-control-hover);
+      color: var(--text-primary);
+    }
+
+    .forgot-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: -6px;
+    }
+
+    .forgot-link {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--primary);
+    }
+
+    .forgot-link:hover {
+      text-decoration: underline;
+    }
+
+    .auth-feedback {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+
+    .auth-feedback.error {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+    }
+
+    .auth-feedback.success {
+      background-color: var(--success-soft);
+      color: var(--success);
+      border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-auth-submit {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #4f46e5, #3b82f6);
+      color: #ffffff;
+      font-size: 0.96rem;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.35);
+      transition: opacity 0.15s ease;
+    }
+
+    .btn-auth-submit:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 16px 0 12px;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .auth-divider::before,
+    .auth-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background-color: var(--border-subtle);
+    }
+
+    .btn-local-fallback {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 11px;
+      background-color: var(--bg-control);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .btn-local-fallback:hover {
+      background-color: var(--bg-control-hover);
+      color: var(--text-primary);
+    }
+    /* ===================================================================== */
+    /* FIN BLOC CSS : CHARGEMENT & ÉCRAN D'AUTHENTIFICATION                  */
+    /* ===================================================================== */
+
+    /* ===================================================================== */
+    /* DÉBUT BLOC CSS : CONTENEUR PRINCIPAL & EN-TÊTE UTILISATEUR            */
+    /* ===================================================================== */
     .app-container {
       width: 100%;
       max-width: 760px;
       margin: 0 auto;
-      padding: 12px 12px calc(5rem + env(safe-area-inset-bottom));
+      padding: 12px 12px calc(5.5rem + env(safe-area-inset-bottom));
     }
 
     @media (min-width: 640px) {
       .app-container {
-        padding: 24px 20px calc(5rem + env(safe-area-inset-bottom));
+        padding: 24px 20px calc(5.5rem + env(safe-area-inset-bottom));
       }
     }
 
@@ -135,20 +405,20 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       margin-bottom: 12px;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       min-width: 0;
     }
 
     .brand-logo {
-      width: 36px;
-      height: 36px;
+      width: 34px;
+      height: 34px;
       border-radius: 10px;
       background: linear-gradient(135deg, #4f46e5, #3b82f6);
       color: #ffffff;
@@ -159,16 +429,78 @@
       box-shadow: 0 2px 8px rgba(59, 130, 246, 0.35);
     }
 
+    .brand-info {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .brand-title-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
     .brand-title {
-      font-size: 1.18rem;
+      font-size: 1.08rem;
       font-weight: 700;
       letter-spacing: -0.02em;
       white-space: nowrap;
     }
 
-    .theme-btn {
-      width: 38px;
-      height: 38px;
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      white-space: nowrap;
+    }
+
+    .sync-badge.online {
+      background-color: var(--success-soft);
+      color: var(--success);
+    }
+
+    .sync-badge.offline {
+      background-color: var(--warning-soft);
+      color: var(--warning);
+    }
+
+    .sync-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: currentColor;
+    }
+
+    .user-email-label {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 175px;
+    }
+
+    @media (min-width: 480px) {
+      .user-email-label {
+        max-width: 280px;
+      }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .header-icon-btn {
+      width: 36px;
+      height: 36px;
       border-radius: 10px;
       background-color: var(--bg-control);
       border: 1px solid var(--border-subtle);
@@ -179,14 +511,73 @@
       flex-shrink: 0;
     }
 
-    .theme-btn:hover {
+    .header-icon-btn:hover {
       background-color: var(--bg-control-hover);
       color: var(--text-primary);
     }
 
-    /* ==========================================================================
-       4. SÉLECTEUR DE LISTE (MENU DÉROULANT ERGONOMIQUE + BOUTON + LISTE)
-       ========================================================================== */
+    .header-icon-btn.logout:hover {
+      background-color: var(--danger-soft);
+      color: var(--danger);
+      border-color: transparent;
+    }
+
+    .migration-banner {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background-color: var(--primary-soft);
+      border: 1.5px solid var(--primary);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    @media (min-width: 560px) {
+      .migration-banner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .migration-text {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .migration-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn-migrate-now {
+      padding: 7px 12px;
+      border-radius: 9px;
+      background-color: var(--primary);
+      color: #ffffff;
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    .btn-migrate-dismiss {
+      padding: 7px 10px;
+      border-radius: 9px;
+      background-color: var(--bg-control);
+      color: var(--text-secondary);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    /* ===================================================================== */
+    /* FIN BLOC CSS : CONTENEUR PRINCIPAL & EN-TÊTE UTILISATEUR              */
+    /* ===================================================================== */
+
+    /* ===================================================================== */
+    /* DÉBUT BLOC CSS : SÉLECTEUR DE LISTE (MENU DÉROULANT + BOUTON + LISTE) */
+    /* ===================================================================== */
     .list-selector-bar {
       display: flex;
       align-items: stretch;
@@ -211,7 +602,7 @@
       border: 1.5px solid var(--border-color);
       border-radius: 12px;
       padding: 10px 38px 10px 14px;
-      font-size: 16px; /* Empêche le zoom automatique sur smartphone */
+      font-size: 16px;
       font-weight: 700;
       color: var(--text-primary);
       background-image: var(--select-arrow);
@@ -223,7 +614,6 @@
       text-overflow: ellipsis;
       cursor: pointer;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
-      transition: border-color 0.15s ease, background-color 0.15s ease;
     }
 
     .list-dropdown:focus {
@@ -246,16 +636,18 @@
       font-size: 0.9rem;
       font-weight: 700;
       box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
-      transition: background-color 0.15s ease;
     }
 
     .btn-add-list:hover {
       background-color: var(--primary-hover);
     }
+    /* ===================================================================== */
+    /* FIN BLOC CSS : SÉLECTEUR DE LISTE                                     */
+    /* ===================================================================== */
 
-    /* ==========================================================================
-       5. CARTE PRINCIPALE, TITRE SUR UNE SEULE LIGNE & PROGRESSION
-       ========================================================================== */
+    /* ===================================================================== */
+    /* DÉBUT BLOC CSS : CARTE PRINCIPALE, TITRE & PROGRESSION                */
+    /* ===================================================================== */
     .main-card {
       background-color: var(--bg-card);
       border: 1px solid var(--border-subtle);
@@ -301,16 +693,6 @@
       background-color: var(--bg-control);
     }
 
-    .list-title-edit {
-      width: 100%;
-      font-size: 16px;
-      font-weight: 700;
-      padding: 4px 8px;
-      border-radius: 8px;
-      border: 1.5px solid var(--primary);
-      background-color: var(--bg-control);
-    }
-
     .list-header-btns {
       display: flex;
       align-items: center;
@@ -341,7 +723,6 @@
       border-color: transparent;
     }
 
-    /* Barre de progression compacte */
     .progress-box {
       background-color: var(--bg-app);
       border: 1px solid var(--border-subtle);
@@ -381,10 +762,13 @@
       background: linear-gradient(90deg, var(--primary), var(--success));
       transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
     }
+    /* ===================================================================== */
+    /* FIN BLOC CSS : CARTE PRINCIPALE, TITRE & PROGRESSION                  */
+    /* ===================================================================== */
 
-    /* ==========================================================================
-       6. FORMULAIRE D'AJOUT & FILTRES (PROPORTIONS MOBILE 16PX SANS AUTO-ZOOM)
-       ========================================================================== */
+    /* ===================================================================== */
+    /* DÉBUT BLOC CSS : AJOUT DE TÂCHE & FILTRES                             */
+    /* ===================================================================== */
     .add-form {
       display: flex;
       flex-direction: column;
@@ -400,7 +784,7 @@
 
     .add-input {
       width: 100%;
-      font-size: 16px; /* Empêche le zoom automatique sur iOS/Android */
+      font-size: 16px;
       padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid var(--border-color);
@@ -424,8 +808,8 @@
       background-color: var(--bg-control);
       border: 1px solid var(--border-color);
       border-radius: 10px;
-      padding: 9px 32px 9px 12px; /* Espace à droite pour la flèche */
-      font-size: 0.9rem;
+      padding: 9px 32px 9px 12px;
+      font-size: 16px;
       font-weight: 600;
       color: var(--text-secondary);
       background-image: var(--select-arrow);
@@ -459,7 +843,6 @@
       background-color: var(--primary-hover);
     }
 
-    /* Contrôle segmenté Toutes / À faire / Cochées */
     .filters-wrapper {
       display: flex;
       flex-direction: column;
@@ -494,7 +877,6 @@
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
     }
 
-    /* Grille 2 colonnes équilibrée pour Étiquettes + Recherche */
     .secondary-filters-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -503,8 +885,9 @@
 
     .secondary-filters-grid .custom-select {
       width: 100%;
-      font-size: 0.84rem;
-      padding: 8px 30px 8px 10px;
+      font-size: 16px;
+      padding: 6px 30px 6px 10px;
+      height: 38px;
     }
 
     .search-wrapper {
@@ -523,9 +906,9 @@
 
     .search-input {
       width: 100%;
-      font-size: 16px; /* Empêche le zoom mobile */
+      font-size: 16px;
       padding: 6px 10px 6px 30px;
-      height: 36px;
+      height: 38px;
       border-radius: 10px;
       border: 1px solid var(--border-color);
       background-color: var(--bg-control);
@@ -540,7 +923,6 @@
       border-color: var(--primary);
     }
 
-    /* Case à cocher tri automatique */
     .auto-bottom-label {
       display: flex;
       align-items: center;
@@ -559,10 +941,13 @@
       accent-color: var(--primary);
       flex-shrink: 0;
     }
+    /* ===================================================================== */
+    /* FIN BLOC CSS : AJOUT DE TÂCHE & FILTRES                               */
+    /* ===================================================================== */
 
-    /* ==========================================================================
-       7. LISTE DES TÂCHES (LARGEUR DE TEXTE MAXIMISÉE & COLONNE ▲/▼ COMPACTE)
-       ========================================================================== */
+    /* ===================================================================== */
+    /* DÉBUT BLOC CSS : LISTE DES TÂCHES & ÉTIQUETTES                        */
+    /* ===================================================================== */
     .task-list {
       list-style: none;
       display: flex;
@@ -595,7 +980,6 @@
       border-top: 2px solid var(--primary);
     }
 
-    /* Case à cocher 22x22px */
     .task-checkbox {
       position: relative;
       width: 22px;
@@ -644,7 +1028,6 @@
       transform: scale(1);
     }
 
-    /* Zone centrale de texte et étiquette */
     .task-body {
       flex: 1;
       min-width: 0;
@@ -696,7 +1079,6 @@
     .cat-travail { background-color: var(--cat-travail-bg); color: var(--cat-travail-fg); }
     .cat-perso   { background-color: var(--cat-perso-bg);   color: var(--cat-perso-fg); }
 
-    /* Édition en ligne d'une tâche */
     .inline-edit-form {
       flex: 1;
       min-width: 0;
@@ -723,11 +1105,11 @@
     .inline-edit-controls .custom-select {
       flex: 1;
       padding: 5px 28px 5px 8px;
-      font-size: 0.82rem;
+      font-size: 16px;
     }
 
     .btn-inline-save {
-      padding: 5px 10px;
+      padding: 6px 10px;
       border-radius: 7px;
       background-color: var(--success);
       color: #ffffff;
@@ -736,7 +1118,7 @@
     }
 
     .btn-inline-cancel {
-      padding: 5px 8px;
+      padding: 6px 8px;
       border-radius: 7px;
       background-color: var(--bg-control);
       color: var(--text-secondary);
@@ -744,7 +1126,6 @@
       font-weight: 600;
     }
 
-    /* Actions à droite : Colonne verticale ▲/▼ (24px) + Modifier (28px) + Supprimer (28px) */
     .task-controls {
       flex-shrink: 0;
       display: flex;
@@ -806,10 +1187,13 @@
       color: var(--text-muted);
       font-size: 0.9rem;
     }
+    /* ===================================================================== */
+    /* FIN BLOC CSS : LISTE DES TÂCHES & ÉTIQUETTES                          */
+    /* ===================================================================== */
 
-    /* ==========================================================================
-       8. ACTIONS GROUPÉES & EXPORT / PORTABILITÉ
-       ========================================================================== */
+    /* ===================================================================== */
+    /* DÉBUT BLOC CSS : ACTIONS GROUPÉES, TOASTS & MODALE                    */
+    /* ===================================================================== */
     .footer-card {
       background-color: var(--bg-card);
       border: 1px solid var(--border-subtle);
@@ -862,19 +1246,6 @@
       border-color: transparent;
     }
 
-    .btn-pill-action.primary {
-      background: linear-gradient(135deg, #4f46e5, #3b82f6);
-      border-color: transparent;
-      color: #ffffff;
-      width: 100%;
-      justify-content: center;
-      padding: 10px 14px;
-      font-size: 0.88rem;
-    }
-
-    /* ==========================================================================
-       9. TOASTS & MODALE PERSONNALISÉE
-       ========================================================================== */
     .toast-box {
       position: fixed;
       bottom: calc(16px + env(safe-area-inset-bottom));
@@ -965,29 +1336,130 @@
     .btn-modal-confirm.danger {
       background-color: var(--danger);
     }
+    /* ===================================================================== */
+    /* FIN BLOC CSS : ACTIONS GROUPÉES, TOASTS & MODALE                      */
+    /* ===================================================================== */
   </style>
 </head>
 <body>
 
-  <div class="app-container">
-    <!-- 1. En-tête compact -->
+  <!-- ===================================================================== -->
+  <!-- DÉBUT BLOC HTML : ÉCRAN DE CHARGEMENT INITIAL                         -->
+  <!-- ===================================================================== -->
+  <div id="loaderScreen" class="loader-screen">
+    <div class="spinner" aria-hidden="true"></div>
+    <p style="font-size: 0.92rem; color: var(--text-secondary); font-weight: 600;">Connexion à votre espace...</p>
+  </div>
+  <!-- ===================================================================== -->
+  <!-- FIN BLOC HTML : ÉCRAN DE CHARGEMENT INITIAL                           -->
+  <!-- ===================================================================== -->
+
+  <!-- ===================================================================== -->
+  <!-- DÉBUT BLOC HTML : ÉCRAN DE CONNEXION / INSCRIPTION                    -->
+  <!-- ===================================================================== -->
+  <div id="authScreen" class="auth-wrapper hidden">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 11l3 3L22 4"></path>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+            </svg>
+          </div>
+          <h1 class="brand-title">Ma Checklist</h1>
+        </div>
+        <button id="authThemeBtn" class="header-icon-btn" type="button" aria-label="Changer le thème"></button>
+      </div>
+
+      <p class="auth-subtitle">Vos listes synchronisées en temps réel et strictement privées sur tous vos appareils.</p>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="tabLoginBtn" class="auth-tab-btn active">Se connecter</button>
+        <button type="button" id="tabRegisterBtn" class="auth-tab-btn">Créer un compte</button>
+      </div>
+
+      <form id="authForm" class="auth-form">
+        <div class="form-group">
+          <label for="authEmailInput" class="form-label">Adresse e-mail</label>
+          <input type="email" id="authEmailInput" class="auth-input" placeholder="exemple@domaine.fr" autocomplete="email" required>
+        </div>
+
+        <div class="form-group">
+          <label for="authPasswordInput" class="form-label">Mot de passe</label>
+          <div class="password-wrapper">
+            <input type="password" id="authPasswordInput" class="auth-input" placeholder="6 caractères minimum" autocomplete="current-password" required>
+            <button type="button" id="togglePwdBtn" class="eye-btn" aria-label="Afficher ou masquer le mot de passe">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="forgotRow" class="forgot-row">
+          <button type="button" id="forgotPasswordBtn" class="forgot-link">Mot de passe oublié ?</button>
+        </div>
+
+        <div id="authFeedback" class="auth-feedback hidden" role="alert"></div>
+
+        <button type="submit" id="authSubmitBtn" class="btn-auth-submit">Se connecter</button>
+      </form>
+
+      <div class="auth-divider">ou sans compte</div>
+      <button type="button" id="localModeBtn" class="btn-local-fallback">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+        Continuer en mode local hors-ligne
+      </button>
+    </div>
+  </div>
+  <!-- ===================================================================== -->
+  <!-- FIN BLOC HTML : ÉCRAN DE CONNEXION / INSCRIPTION                      -->
+  <!-- ===================================================================== -->
+
+  <!-- ===================================================================== -->
+  <!-- DÉBUT BLOC HTML : APPLICATION PRINCIPALE (CONNECTÉE OU LOCALE)        -->
+  <!-- ===================================================================== -->
+  <div id="appScreen" class="app-container hidden">
+    <!-- En-tête utilisateur -->
     <header class="top-header">
       <div class="brand">
         <div class="brand-logo" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 11l3 3L22 4"></path>
             <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
           </svg>
         </div>
-        <h1 class="brand-title">Ma Checklist</h1>
+        <div class="brand-info">
+          <div class="brand-title-row">
+            <h1 class="brand-title">Ma Checklist</h1>
+            <span id="syncBadge" class="sync-badge online">
+              <span class="sync-dot"></span>
+              <span id="syncBadgeText">Synchronisé</span>
+            </span>
+          </div>
+          <span id="userEmailDisplay" class="user-email-label"></span>
+        </div>
       </div>
 
-      <button id="themeToggleBtn" class="theme-btn" type="button" aria-label="Changer le thème"></button>
+      <div class="header-actions">
+        <button id="themeToggleBtn" class="header-icon-btn" type="button" title="Changer le thème" aria-label="Changer le thème"></button>
+        <button id="logoutBtn" class="header-icon-btn logout" type="button" title="Se déconnecter" aria-label="Se déconnecter">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+        </button>
+      </div>
     </header>
 
-    <!-- ===================================================================== -->
-    <!-- DÉBUT BLOC : SÉLECTEUR DE LISTE (MENU DÉROULANT + NOUVELLE LISTE)     -->
-    <!-- ===================================================================== -->
+    <!-- Bandeau de migration des anciennes listes locales vers le compte cloud -->
+    <div id="migrationBanner" class="migration-banner hidden">
+      <div class="migration-text">
+        Des listes locales ont été détectées sur cet appareil. Voulez-vous les importer dans votre compte privé ?
+      </div>
+      <div class="migration-actions">
+        <button type="button" id="migrateLocalBtn" class="btn-migrate-now">Importer maintenant</button>
+        <button type="button" id="dismissMigrateBtn" class="btn-migrate-dismiss">Ignorer</button>
+      </div>
+    </div>
+
+    <!-- Sélecteur de liste (Menu déroulant ergonomique + bouton + Liste) -->
     <nav class="list-selector-bar" aria-label="Sélectionner une liste">
       <div class="list-dropdown-wrapper">
         <select id="listSelect" class="list-dropdown" aria-label="Choisir une liste"></select>
@@ -997,13 +1469,9 @@
         Liste
       </button>
     </nav>
-    <!-- ===================================================================== -->
-    <!-- FIN BLOC : SÉLECTEUR DE LISTE                                         -->
-    <!-- ===================================================================== -->
 
-    <!-- 3. Carte principale -->
+    <!-- Carte principale -->
     <main class="main-card">
-      <!-- Titre de liste + 3 icônes d'action sur la même ligne -->
       <div class="list-header-row">
         <div id="listTitleWrapper" class="list-title-wrapper"></div>
         <div class="list-header-btns">
@@ -1019,7 +1487,7 @@
         </div>
       </div>
 
-      <!-- Barre de progression -->
+      <!-- Barre de progression dynamique -->
       <section class="progress-box" aria-label="Progression">
         <div class="progress-meta">
           <span id="progressText">0 / 0 tâche terminée</span>
@@ -1075,7 +1543,6 @@
         </div>
       </div>
 
-      <!-- Tri automatique -->
       <label class="auto-bottom-label">
         <input type="checkbox" id="moveCompletedBottomCheck">
         <span>Déplacer automatiquement les tâches cochées en bas de liste</span>
@@ -1085,7 +1552,7 @@
       <ul id="taskList" class="task-list"></ul>
     </main>
 
-    <!-- 4. Actions groupées & Portabilité -->
+    <!-- Actions groupées & Export -->
     <footer class="footer-card">
       <div class="footer-section-title">Actions groupées</div>
       <div class="actions-wrap">
@@ -1099,16 +1566,15 @@
         <button type="button" id="copyTextBtn" class="btn-pill-action">Copier en texte</button>
         <button type="button" id="exportJsonBtn" class="btn-pill-action">Exporter JSON</button>
         <button type="button" id="importJsonBtn" class="btn-pill-action">Importer JSON</button>
-        <button type="button" id="downloadHtmlBtn" class="btn-pill-action primary">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-          Télécharger en .html autonome
-        </button>
         <input type="file" id="importFileInput" accept=".json,application/json" style="display: none;">
       </div>
     </footer>
   </div>
+  <!-- ===================================================================== -->
+  <!-- FIN BLOC HTML : APPLICATION PRINCIPALE                                -->
+  <!-- ===================================================================== -->
 
-  <!-- Notifications & Modale -->
+  <!-- Notifications & Modale HTML personnalisée -->
   <div id="toastBox" class="toast-box" aria-live="polite"></div>
 
   <div id="customModal" class="modal-overlay" role="dialog" aria-modal="true">
@@ -1123,824 +1589,1326 @@
     </div>
   </div>
 
-  <!-- Données embarquées pour l'export .html autonome -->
-  <script id="embedded-app-data" type="application/json">null</script>
+  <!-- ===================================================================== -->
+  <!-- DÉBUT BLOC JAVASCRIPT : SDK FIREBASE v10.14.1, FIRESTORE & LOGIQUE UI -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      sendPasswordResetEmail,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      initializeFirestore,
+      getFirestore,
+      persistentLocalCache,
+      persistentMultipleTabManager,
+      collection,
+      doc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      query,
+      orderBy,
+      serverTimestamp,
+      writeBatch
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-  <script>
-    (function () {
-      'use strict';
+    // =========================================================================
+    // DÉBUT BLOC JS : INITIALISATION FIREBASE v10.14.1
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyCH-WuArBCuv73aZIq54GlcVcHuenlvMzM",
+      authDomain: "checklist-5a387.firebaseapp.com",
+      projectId: "checklist-5a387",
+      storageBucket: "checklist-5a387.firebasestorage.app",
+      messagingSenderId: "221040408726",
+      appId: "1:221040408726:web:88507a980c0ff59aa76ab7",
+      measurementId: "G-YPD3CXKT8L"
+    };
 
-      /* ======================================================================
-         1. STOCKAGE SÉCURISÉ (LOCALSTORAGE + REPLI EN MÉMOIRE VIVE)
-         ====================================================================== */
-      const SafeStorage = (function () {
-        const mem = new Map();
-        let hasLocal = false;
-        try {
-          const k = '__chk_test__';
-          window.localStorage.setItem(k, '1');
-          window.localStorage.removeItem(k);
-          hasLocal = true;
-        } catch (e) {
-          hasLocal = false;
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+
+    let db;
+    try {
+      db = initializeFirestore(app, {
+        localCache: persistentLocalCache({
+          tabManager: persistentMultipleTabManager()
+        })
+      });
+    } catch (err) {
+      console.warn("Cache persistant multi-onglets indisponible, repli vers Firestore standard :", err);
+      db = getFirestore(app);
+    }
+    // =========================================================================
+    // FIN BLOC JS : INITIALISATION FIREBASE v10.14.1
+    // =========================================================================
+
+    // =========================================================================
+    // DÉBUT BLOC JS : GESTIONNAIRE SAFESTORAGE (ANTI-SECURITYERROR IFRAME)
+    // =========================================================================
+    const SafeStorage = (function () {
+      const mem = new Map();
+      let hasLocal = false;
+      try {
+        const k = '__chk_test__';
+        window.localStorage.setItem(k, '1');
+        window.localStorage.removeItem(k);
+        hasLocal = true;
+      } catch (e) {
+        hasLocal = false;
+      }
+      return {
+        getItem(key) {
+          if (hasLocal) {
+            try { return window.localStorage.getItem(key); } catch (e) { hasLocal = false; }
+          }
+          return mem.has(key) ? mem.get(key) : null;
+        },
+        setItem(key, val) {
+          mem.set(key, String(val));
+          if (hasLocal) {
+            try { window.localStorage.setItem(key, String(val)); } catch (e) { hasLocal = false; }
+          }
+        },
+        removeItem(key) {
+          mem.delete(key);
+          if (hasLocal) {
+            try { window.localStorage.removeItem(key); } catch (e) {}
+          }
         }
-        return {
-          getItem: function (key) {
-            if (hasLocal) {
-              try { return window.localStorage.getItem(key); } catch (e) { hasLocal = false; }
-            }
-            return mem.has(key) ? mem.get(key) : null;
-          },
-          setItem: function (key, val) {
-            mem.set(key, String(val));
-            if (hasLocal) {
-              try { window.localStorage.setItem(key, String(val)); } catch (e) { hasLocal = false; }
-            }
-          }
-        };
-      })();
-
-      /* ======================================================================
-         2. CONSTANTES & ÉTAT INITIAL
-         ====================================================================== */
-      const STORAGE_KEY = 'checklist_pwa_state_v1';
-      const THEME_KEY = 'checklist_pwa_theme_v1';
-
-      const CATEGORIES = {
-        general: { label: 'Général', cls: 'cat-general' },
-        urgent:  { label: 'Urgent',  cls: 'cat-urgent' },
-        courses: { label: 'Courses', cls: 'cat-courses' },
-        maison:  { label: 'Maison',  cls: 'cat-maison' },
-        travail: { label: 'Travail', cls: 'cat-travail' },
-        perso:   { label: 'Perso',   cls: 'cat-perso' }
       };
+    })();
+    // =========================================================================
+    // FIN BLOC JS : GESTIONNAIRE SAFESTORAGE
+    // =========================================================================
 
-      const DEFAULT_STATE = {
-        activeListId: 'list-default-1',
-        moveCompletedToBottom: false,
-        lists: [
-          {
-            id: 'list-default-1',
-            title: 'Ma liste du jour',
-            tasks: [
-              { id: 't-1', text: 'Appuyer sur une tâche pour la modifier rapidement', category: 'general', completed: false },
-              { id: 't-2', text: 'Finaliser le dossier prioritaire', category: 'urgent', completed: false },
-              { id: 't-3', text: 'Fruits frais, pain complet et café', category: 'courses', completed: false },
-              { id: 't-4', text: 'Préparer le sac pour demain', category: 'perso', completed: true }
-            ]
-          },
-          {
-            id: 'list-default-2',
-            title: 'Courses',
-            tasks: [
-              { id: 't-5', text: 'Légumes de saison', category: 'courses', completed: false },
-              { id: 't-6', text: 'Lait et œufs', category: 'courses', completed: false }
-            ]
-          }
-        ]
-      };
+    // =========================================================================
+    // DÉBUT BLOC JS : CONSTANTES & ÉTAT DE L'APPLICATION
+    // =========================================================================
+    const LEGACY_LOCAL_KEYS = ['checklist_pwa_state_v1', 'checklist_app_state_v1'];
+    const LOCAL_OFFLINE_KEY = 'checklist_local_mode_state_v1';
+    const THEME_KEY = 'checklist_pwa_theme_v1';
 
-      let state = null;
-      let statusFilter = 'all';
-      let categoryFilter = 'all';
-      let searchQuery = '';
-      let editingTaskId = null;
-      let draggedTaskId = null;
+    const CATEGORIES = {
+      general: { label: 'Général', cls: 'cat-general' },
+      urgent:  { label: 'Urgent',  cls: 'cat-urgent' },
+      courses: { label: 'Courses', cls: 'cat-courses' },
+      maison:  { label: 'Maison',  cls: 'cat-maison' },
+      travail: { label: 'Travail', cls: 'cat-travail' },
+      perso:   { label: 'Perso',   cls: 'cat-perso' }
+    };
 
-      /* ======================================================================
-         3. UTILITAIRES, TOASTS & MODALE PERSONNALISÉE
-         ====================================================================== */
-      function uid(prefix) {
-        return `${prefix || 'id'}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      }
+    let currentUser = null;
+    let isLocalOnlyMode = false;
+    let unsubscribeLists = null;
+    let lists = [];
+    let activeListId = null;
+    let moveCompletedToBottom = false;
+    let statusFilter = 'all';
+    let categoryFilter = 'all';
+    let searchQuery = '';
+    let editingTaskId = null;
+    let draggedTaskId = null;
+    let authMode = 'login';
+    let initialSnapshotHandled = false;
+    // =========================================================================
+    // FIN BLOC JS : CONSTANTES & ÉTAT DE L'APPLICATION
+    // =========================================================================
 
-      function showToast(msg) {
-        const box = document.getElementById('toastBox');
-        const el = document.createElement('div');
-        el.className = 'toast-item';
-        el.textContent = msg;
-        box.appendChild(el);
-        setTimeout(() => {
-          el.style.opacity = '0';
-          el.style.transition = 'opacity 0.2s ease';
-          setTimeout(() => el.remove(), 220);
-        }, 2500);
-      }
+    // =========================================================================
+    // DÉBUT BLOC JS : UTILITAIRES, TOASTS & MODALE PERSONNALISÉE
+    // =========================================================================
+    function uid(prefix = 'id') {
+      return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    }
 
-      function openModal({ title, desc = '', showInput = false, inputPlaceholder = '', confirmText = 'Confirmer', isDanger = false }) {
-        return new Promise((resolve) => {
-          const overlay = document.getElementById('customModal');
-          const titleEl = document.getElementById('modalTitle');
-          const descEl = document.getElementById('modalDesc');
-          const inputEl = document.getElementById('modalInput');
-          const cancelBtn = document.getElementById('modalCancelBtn');
-          const confirmBtn = document.getElementById('modalConfirmBtn');
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      const el = document.createElement('div');
+      el.className = 'toast-item';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => el.remove(), 220);
+      }, 2600);
+    }
 
-          titleEl.textContent = title;
-          descEl.textContent = desc;
-          descEl.style.display = desc ? 'block' : 'none';
+    function openModal({
+      title,
+      desc = '',
+      showInput = false,
+      defaultValue = '',
+      inputPlaceholder = '',
+      confirmText = 'Confirmer',
+      isDanger = false
+    }) {
+      return new Promise((resolve) => {
+        const overlay = document.getElementById('customModal');
+        const titleEl = document.getElementById('modalTitle');
+        const descEl = document.getElementById('modalDesc');
+        const inputEl = document.getElementById('modalInput');
+        const cancelBtn = document.getElementById('modalCancelBtn');
+        const confirmBtn = document.getElementById('modalConfirmBtn');
 
+        titleEl.textContent = title;
+        descEl.textContent = desc;
+        descEl.style.display = desc ? 'block' : 'none';
+
+        if (showInput) {
+          inputEl.style.display = 'block';
+          inputEl.value = defaultValue;
+          inputEl.placeholder = inputPlaceholder;
+        } else {
+          inputEl.style.display = 'none';
+        }
+
+        confirmBtn.textContent = confirmText;
+        confirmBtn.className = isDanger ? 'btn-modal-confirm danger' : 'btn-modal-confirm';
+        overlay.classList.add('open');
+
+        if (showInput) {
+          setTimeout(() => {
+            inputEl.focus();
+            inputEl.select();
+          }, 40);
+        } else {
+          confirmBtn.focus();
+        }
+
+        function close(result) {
+          overlay.classList.remove('open');
+          cancelBtn.removeEventListener('click', onCancel);
+          confirmBtn.removeEventListener('click', onConfirm);
+          inputEl.removeEventListener('keydown', onKey);
+          overlay.removeEventListener('click', onOutside);
+          resolve(result);
+        }
+
+        function onCancel() { close(null); }
+        function onConfirm() {
           if (showInput) {
-            inputEl.style.display = 'block';
-            inputEl.value = '';
-            inputEl.placeholder = inputPlaceholder;
+            const val = inputEl.value.trim();
+            if (!val) { inputEl.focus(); return; }
+            close(val);
           } else {
-            inputEl.style.display = 'none';
+            close(true);
           }
+        }
+        function onKey(e) {
+          if (e.key === 'Enter') { e.preventDefault(); onConfirm(); }
+          if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
+        }
+        function onOutside(e) {
+          if (e.target === overlay) onCancel();
+        }
 
-          confirmBtn.textContent = confirmText;
-          confirmBtn.className = isDanger ? 'btn-modal-confirm danger' : 'btn-modal-confirm';
-          overlay.classList.add('open');
+        cancelBtn.addEventListener('click', onCancel);
+        confirmBtn.addEventListener('click', onConfirm);
+        inputEl.addEventListener('keydown', onKey);
+        overlay.addEventListener('click', onOutside);
+      });
+    }
 
-          if (showInput) {
-            setTimeout(() => inputEl.focus(), 40);
-          } else {
-            confirmBtn.focus();
-          }
+    function translateFirebaseAuthError(code) {
+      switch (code) {
+        case 'auth/invalid-credential':
+        case 'auth/user-not-found':
+        case 'auth/wrong-password':
+          return 'Adresse e-mail ou mot de passe incorrect.';
+        case 'auth/email-already-in-use':
+          return 'Un compte existe déjà avec cette adresse e-mail.';
+        case 'auth/weak-password':
+          return 'Le mot de passe doit contenir au moins 6 caractères.';
+        case 'auth/invalid-email':
+          return 'Veuillez saisir une adresse e-mail valide.';
+        case 'auth/too-many-requests':
+          return 'Trop de tentatives. Veuillez patienter quelques instants.';
+        case 'auth/network-request-failed':
+          return 'Connexion réseau impossible. Vérifiez votre accès Internet.';
+        case 'auth/unauthorized-domain':
+          return 'Domaine non autorisé dans Firebase. Utilisez le mode local ou ajoutez ce domaine dans Firebase Auth.';
+        default:
+          return 'Une erreur d’authentification est survenue. Veuillez réessayer.';
+      }
+    }
+    // =========================================================================
+    // FIN BLOC JS : UTILITAIRES, TOASTS & MODALE PERSONNALISÉE
+    // =========================================================================
 
-          function close(result) {
-            overlay.classList.remove('open');
-            cancelBtn.removeEventListener('click', onCancel);
-            confirmBtn.removeEventListener('click', onConfirm);
-            inputEl.removeEventListener('keydown', onKey);
-            overlay.removeEventListener('click', onOutside);
-            resolve(result);
-          }
+    // =========================================================================
+    // DÉBUT BLOC JS : THÈME & BADGE DE SYNCHRONISATION
+    // =========================================================================
+    function applyTheme(theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      SafeStorage.setItem(THEME_KEY, theme);
+      const svg = theme === 'dark'
+        ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`
+        : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
+      document.getElementById('themeToggleBtn').innerHTML = svg;
+      document.getElementById('authThemeBtn').innerHTML = svg;
+    }
 
-          function onCancel() { close(null); }
-          function onConfirm() {
-            if (showInput) {
-              const val = inputEl.value.trim();
-              if (!val) { inputEl.focus(); return; }
-              close(val);
-            } else {
-              close(true);
-            }
-          }
-          function onKey(e) {
-            if (e.key === 'Enter') { e.preventDefault(); onConfirm(); }
-            if (e.key === 'Escape') { e.preventDefault(); onCancel(); }
-          }
-          function onOutside(e) {
-            if (e.target === overlay) onCancel();
-          }
+    function updateSyncStatus(isOffline = !navigator.onLine) {
+      const badge = document.getElementById('syncBadge');
+      const text = document.getElementById('syncBadgeText');
+      if (isLocalOnlyMode) {
+        badge.className = 'sync-badge offline';
+        text.textContent = 'Mode local';
+      } else if (isOffline) {
+        badge.className = 'sync-badge offline';
+        text.textContent = 'Hors-ligne';
+      } else {
+        badge.className = 'sync-badge online';
+        text.textContent = 'Synchronisé';
+      }
+    }
+    // =========================================================================
+    // FIN BLOC JS : THÈME & BADGE DE SYNCHRONISATION
+    // =========================================================================
 
-          cancelBtn.addEventListener('click', onCancel);
-          confirmBtn.addEventListener('click', onConfirm);
-          inputEl.addEventListener('keydown', onKey);
-          overlay.addEventListener('click', onOutside);
-        });
+    // =========================================================================
+    // DÉBUT BLOC JS : AUTHENTIFICATION & MODE LOCAL DE SECOURS
+    // =========================================================================
+    function setAuthMode(mode) {
+      authMode = mode;
+      const loginTab = document.getElementById('tabLoginBtn');
+      const regTab = document.getElementById('tabRegisterBtn');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      const forgotRow = document.getElementById('forgotRow');
+      const pwdInput = document.getElementById('authPasswordInput');
+      const feedback = document.getElementById('authFeedback');
+
+      feedback.classList.add('hidden');
+      if (mode === 'login') {
+        loginTab.classList.add('active');
+        regTab.classList.remove('active');
+        submitBtn.textContent = 'Se connecter';
+        forgotRow.classList.remove('hidden');
+        pwdInput.setAttribute('autocomplete', 'current-password');
+      } else {
+        regTab.classList.add('active');
+        loginTab.classList.remove('active');
+        submitBtn.textContent = 'Créer mon compte';
+        forgotRow.classList.add('hidden');
+        pwdInput.setAttribute('autocomplete', 'new-password');
+      }
+    }
+
+    function showAuthFeedback(msg, type = 'error') {
+      const el = document.getElementById('authFeedback');
+      el.textContent = msg;
+      el.className = `auth-feedback ${type}`;
+    }
+
+    function enterLocalOnlyMode() {
+      isLocalOnlyMode = true;
+      currentUser = null;
+      if (unsubscribeLists) {
+        unsubscribeLists();
+        unsubscribeLists = null;
       }
 
-      /* ======================================================================
-         4. PERSISTANCE & THÈME
-         ====================================================================== */
-      function loadState() {
+      const raw = SafeStorage.getItem(LOCAL_OFFLINE_KEY);
+      if (raw) {
         try {
-          const embedded = document.getElementById('embedded-app-data');
-          if (embedded && embedded.textContent.trim() !== 'null') {
-            const parsed = JSON.parse(embedded.textContent);
-            if (parsed && Array.isArray(parsed.lists) && parsed.lists.length > 0) {
-              state = parsed;
-              saveState();
-              return;
-            }
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.lists) && parsed.lists.length > 0) {
+            lists = parsed.lists;
+            activeListId = parsed.activeListId || lists[0].id;
+            moveCompletedToBottom = Boolean(parsed.moveCompletedToBottom);
           }
         } catch (e) {}
+      }
+
+      if (lists.length === 0) {
+        const defaultId = uid('list');
+        lists = [{
+          id: defaultId,
+          title: 'Ma liste du jour',
+          order: 0,
+          items: [
+            { id: uid('t'), text: 'Mode local actif sur cet appareil', category: 'general', done: false },
+            { id: uid('t'), text: 'Connectez-vous pour synchroniser dans le cloud', category: 'perso', done: false }
+          ]
+        }];
+        activeListId = defaultId;
+        saveLocalOnlyState();
+      }
+
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appScreen').classList.remove('hidden');
+      document.getElementById('migrationBanner').classList.add('hidden');
+      document.getElementById('userEmailDisplay').textContent = 'Stockage local sur cet appareil';
+      updateSyncStatus();
+      render();
+    }
+
+    function saveLocalOnlyState() {
+      SafeStorage.setItem(LOCAL_OFFLINE_KEY, JSON.stringify({
+        activeListId,
+        moveCompletedToBottom,
+        lists
+      }));
+    }
+
+    function initAuthHandlers() {
+      document.getElementById('tabLoginBtn').addEventListener('click', () => setAuthMode('login'));
+      document.getElementById('tabRegisterBtn').addEventListener('click', () => setAuthMode('register'));
+
+      document.getElementById('togglePwdBtn').addEventListener('click', () => {
+        const input = document.getElementById('authPasswordInput');
+        const btn = document.getElementById('togglePwdBtn');
+        const isHidden = input.type === 'password';
+        input.type = isHidden ? 'text' : 'password';
+        btn.innerHTML = isHidden
+          ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`
+          : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+      });
+
+      document.getElementById('authForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('authEmailInput').value.trim();
+        const password = document.getElementById('authPasswordInput').value;
+        const submitBtn = document.getElementById('authSubmitBtn');
+        const feedback = document.getElementById('authFeedback');
+
+        feedback.classList.add('hidden');
+        submitBtn.disabled = true;
+        submitBtn.textContent = authMode === 'login' ? 'Connexion...' : 'Création du compte...';
 
         try {
-          const raw = SafeStorage.getItem(STORAGE_KEY);
-          if (raw) {
+          if (authMode === 'login') {
+            await signInWithEmailAndPassword(auth, email, password);
+          } else {
+            await createUserWithEmailAndPassword(auth, email, password);
+          }
+        } catch (error) {
+          showAuthFeedback(translateFirebaseAuthError(error.code), 'error');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = authMode === 'login' ? 'Se connecter' : 'Créer mon compte';
+        }
+      });
+
+      document.getElementById('forgotPasswordBtn').addEventListener('click', async () => {
+        const email = document.getElementById('authEmailInput').value.trim();
+        if (!email) {
+          showAuthFeedback('Saisissez votre adresse e-mail ci-dessus, puis cliquez sur « Mot de passe oublié ? ».', 'error');
+          document.getElementById('authEmailInput').focus();
+          return;
+        }
+        try {
+          await sendPasswordResetEmail(auth, email);
+          showAuthFeedback('Un e-mail de réinitialisation du mot de passe vient d’être envoyé à ' + email + '.', 'success');
+        } catch (error) {
+          showAuthFeedback(translateFirebaseAuthError(error.code), 'error');
+        }
+      });
+
+      document.getElementById('localModeBtn').addEventListener('click', enterLocalOnlyMode);
+
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        if (isLocalOnlyMode) {
+          isLocalOnlyMode = false;
+          lists = [];
+          activeListId = null;
+          editingTaskId = null;
+          document.getElementById('appScreen').classList.add('hidden');
+          document.getElementById('authScreen').classList.remove('hidden');
+          return;
+        }
+        const ok = await openModal({
+          title: 'Se déconnecter ?',
+          desc: 'Vos listes restent sauvegardées sur votre compte privé.',
+          confirmText: 'Déconnexion'
+        });
+        if (ok) {
+          await signOut(auth);
+        }
+      });
+    }
+    // =========================================================================
+    // FIN BLOC JS : AUTHENTIFICATION & MODE LOCAL DE SECOURS
+    // =========================================================================
+
+    // =========================================================================
+    // DÉBUT BLOC JS : SYNCHRONISATION FIRESTORE & MIGRATION LOCALE
+    // =========================================================================
+    function getUserListsCollection(uidStr) {
+      return collection(db, 'users', uidStr, 'lists');
+    }
+
+    function getUserListDoc(uidStr, listId) {
+      return doc(db, 'users', uidStr, 'lists', listId);
+    }
+
+    function getUserBackupKey(uidStr) {
+      return `checklist_user_backup_${uidStr}`;
+    }
+
+    function saveUserLocalBackup() {
+      if (isLocalOnlyMode) {
+        saveLocalOnlyState();
+        return;
+      }
+      if (!currentUser) return;
+      SafeStorage.setItem(getUserBackupKey(currentUser.uid), JSON.stringify({
+        activeListId,
+        moveCompletedToBottom,
+        lists
+      }));
+    }
+
+    function detectLegacyLocalLists() {
+      for (const key of [...LEGACY_LOCAL_KEYS, LOCAL_OFFLINE_KEY]) {
+        const raw = SafeStorage.getItem(key);
+        if (raw) {
+          try {
             const parsed = JSON.parse(raw);
             if (parsed && Array.isArray(parsed.lists) && parsed.lists.length > 0) {
-              state = parsed;
-              return;
+              return { key, lists: parsed.lists };
             }
+          } catch (e) {}
+        }
+      }
+      return null;
+    }
+
+    async function createDefaultInitialList(uidStr) {
+      const defaultId = uid('list');
+      await setDoc(getUserListDoc(uidStr, defaultId), {
+        title: 'Ma liste du jour',
+        order: 0,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        items: [
+          { id: uid('t'), text: 'Bienvenue dans votre espace privé synchronisé !', category: 'general', done: false },
+          { id: uid('t'), text: 'Appuyer sur une tâche pour la modifier', category: 'perso', done: false }
+        ]
+      });
+      activeListId = defaultId;
+    }
+
+    async function migrateLegacyListsToFirestore(uidStr, legacyData) {
+      const batch = writeBatch(db);
+      let firstNewId = null;
+
+      legacyData.lists.forEach((oldList, idx) => {
+        const newId = uid('list');
+        if (idx === 0) firstNewId = newId;
+        const rawTasks = Array.isArray(oldList.tasks) ? oldList.tasks : (Array.isArray(oldList.items) ? oldList.items : []);
+        const normalizedItems = rawTasks.map(t => ({
+          id: t.id || uid('t'),
+          text: String(t.text || ''),
+          category: CATEGORIES[t.category] ? t.category : 'general',
+          done: Boolean(t.completed !== undefined ? t.completed : t.done)
+        }));
+
+        batch.set(getUserListDoc(uidStr, newId), {
+          title: String(oldList.title || `Liste ${idx + 1}`),
+          order: lists.length + idx,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          items: normalizedItems
+        });
+      });
+
+      await batch.commit();
+      if (legacyData.key && legacyData.key !== '__import__') {
+        SafeStorage.removeItem(legacyData.key);
+      }
+      if (firstNewId) activeListId = firstNewId;
+    }
+
+    function startFirestoreListener(user) {
+      if (unsubscribeLists) {
+        unsubscribeLists();
+        unsubscribeLists = null;
+      }
+
+      initialSnapshotHandled = false;
+
+      const cachedRaw = SafeStorage.getItem(getUserBackupKey(user.uid));
+      if (cachedRaw) {
+        try {
+          const cached = JSON.parse(cachedRaw);
+          if (Array.isArray(cached.lists) && cached.lists.length > 0) {
+            lists = cached.lists;
+            activeListId = cached.activeListId || lists[0].id;
+            moveCompletedToBottom = Boolean(cached.moveCompletedToBottom);
+            render();
           }
         } catch (e) {}
-
-        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
-        saveState();
       }
 
-      function saveState() {
-        SafeStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      }
+      const q = query(getUserListsCollection(user.uid), orderBy('order', 'asc'));
 
-      function getActiveList() {
-        let list = state.lists.find(l => l.id === state.activeListId);
-        if (!list) {
-          list = state.lists[0];
-          state.activeListId = list.id;
-        }
-        return list;
-      }
+      unsubscribeLists = onSnapshot(q, { includeMetadataChanges: true }, async (snapshot) => {
+        updateSyncStatus(!navigator.onLine);
 
-      function initTheme() {
-        const saved = SafeStorage.getItem(THEME_KEY) || 'dark';
-        applyTheme(saved);
-      }
-
-      function applyTheme(theme) {
-        document.documentElement.setAttribute('data-theme', theme);
-        SafeStorage.setItem(THEME_KEY, theme);
-        const btn = document.getElementById('themeToggleBtn');
-        btn.innerHTML = theme === 'dark'
-          ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>`
-          : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>`;
-      }
-
-      /* ======================================================================
-         5. RENDU DE L'INTERFACE
-         ====================================================================== */
-      function render() {
-        const activeList = getActiveList();
-        renderListSelector();
-        renderListHeader(activeList);
-        renderProgress(activeList);
-        renderTasks(activeList);
-        document.getElementById('moveCompletedBottomCheck').checked = !!state.moveCompletedToBottom;
-      }
-
-      /* === DÉBUT BLOC : RENDU DU MENU DÉROULANT DES LISTES === */
-      function renderListSelector() {
-        const select = document.getElementById('listSelect');
-        select.innerHTML = '';
-
-        state.lists.forEach(list => {
-          const total = list.tasks.length;
-          const done = list.tasks.filter(t => t.completed).length;
-          const option = document.createElement('option');
-          option.value = list.id;
-          option.textContent = total > 0
-            ? `${list.title} (${done}/${total})`
-            : `${list.title} (0)`;
-          if (list.id === state.activeListId) {
-            option.selected = true;
+        if (snapshot.empty) {
+          if (!initialSnapshotHandled && !snapshot.metadata.fromCache) {
+            initialSnapshotHandled = true;
+            const legacy = detectLegacyLocalLists();
+            if (legacy) {
+              document.getElementById('migrationBanner').classList.remove('hidden');
+            }
+            await createDefaultInitialList(user.uid);
           }
-          select.appendChild(option);
-        });
-      }
-      /* === FIN BLOC : RENDU DU MENU DÉROULANT DES LISTES === */
-
-      function renderListHeader(activeList) {
-        const wrapper = document.getElementById('listTitleWrapper');
-        wrapper.innerHTML = '';
-
-        const h2 = document.createElement('h2');
-        h2.className = 'list-title';
-        h2.textContent = activeList.title;
-        h2.title = 'Appuyer pour renommer';
-        h2.addEventListener('click', startTitleEdit);
-        wrapper.appendChild(h2);
-
-        document.getElementById('deleteListBtn').style.display = state.lists.length > 1 ? 'inline-flex' : 'none';
-      }
-
-      function startTitleEdit() {
-        const activeList = getActiveList();
-        const wrapper = document.getElementById('listTitleWrapper');
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'list-title-edit';
-        input.value = activeList.title;
-
-        wrapper.innerHTML = '';
-        wrapper.appendChild(input);
-        input.focus();
-        input.select();
-
-        let done = false;
-        function saveTitle() {
-          if (done) return;
-          done = true;
-          const val = input.value.trim();
-          if (val && val !== activeList.title) {
-            activeList.title = val;
-            saveState();
-            showToast('Liste renommée.');
-          }
-          render();
-        }
-
-        input.addEventListener('blur', saveTitle);
-        input.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter') { e.preventDefault(); saveTitle(); }
-          if (e.key === 'Escape') { done = true; render(); }
-        });
-      }
-
-      function renderProgress(activeList) {
-        const total = activeList.tasks.length;
-        const done = activeList.tasks.filter(t => t.completed).length;
-        const pct = total === 0 ? 0 : Math.round((done / total) * 100);
-        const unit = total <= 1 ? 'tâche terminée' : 'tâches terminées';
-
-        document.getElementById('progressText').textContent = `${done} / ${total} ${unit}`;
-        document.getElementById('progressPct').textContent = `${pct}%`;
-        document.getElementById('progressFill').style.width = `${pct}%`;
-      }
-
-      function renderTasks(activeList) {
-        const ul = document.getElementById('taskList');
-        ul.innerHTML = '';
-
-        let tasks = [...activeList.tasks];
-        if (state.moveCompletedToBottom) {
-          tasks = [
-            ...tasks.filter(t => !t.completed),
-            ...tasks.filter(t => t.completed)
-          ];
-        }
-
-        const q = searchQuery.toLowerCase().trim();
-        const filtered = tasks.filter(t => {
-          if (statusFilter === 'todo' && t.completed) return false;
-          if (statusFilter === 'done' && !t.completed) return false;
-          if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
-          if (q && !t.text.toLowerCase().includes(q)) return false;
-          return true;
-        });
-
-        if (filtered.length === 0) {
-          const empty = document.createElement('div');
-          empty.className = 'empty-msg';
-          empty.textContent = activeList.tasks.length === 0
-            ? 'Aucune tâche dans cette liste. Ajoutez-en une ci-dessus !'
-            : 'Aucune tâche ne correspond à vos filtres.';
-          ul.appendChild(empty);
           return;
         }
 
-        const isFiltering = statusFilter !== 'all' || categoryFilter !== 'all' || q !== '';
-
-        filtered.forEach(task => {
-          const realIdx = activeList.tasks.findIndex(t => t.id === task.id);
-          const li = document.createElement('li');
-          li.className = `task-item ${task.completed ? 'completed' : ''}`;
-          li.dataset.id = task.id;
-
-          if (!isFiltering) {
-            li.draggable = true;
-            li.addEventListener('dragstart', onDragStart);
-            li.addEventListener('dragover', onDragOver);
-            li.addEventListener('dragleave', onDragLeave);
-            li.addEventListener('drop', onDrop);
-            li.addEventListener('dragend', onDragEnd);
-          }
-
-          // Case à cocher
-          const chkLabel = document.createElement('label');
-          chkLabel.className = 'task-checkbox';
-          chkLabel.innerHTML = `
-            <input type="checkbox" ${task.completed ? 'checked' : ''} aria-label="Cocher">
-            <span class="checkbox-box">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-            </span>
-          `;
-          chkLabel.querySelector('input').addEventListener('change', () => {
-            task.completed = !task.completed;
-            saveState();
-            render();
-          });
-          li.appendChild(chkLabel);
-
-          // Édition en ligne ou affichage standard
-          if (editingTaskId === task.id) {
-            const form = document.createElement('form');
-            form.className = 'inline-edit-form';
-
-            const input = document.createElement('input');
-            input.type = 'text';
-            input.className = 'inline-edit-input';
-            input.value = task.text;
-
-            const controls = document.createElement('div');
-            controls.className = 'inline-edit-controls';
-
-            const sel = document.createElement('select');
-            sel.className = 'custom-select';
-            Object.entries(CATEGORIES).forEach(([k, v]) => {
-              const opt = document.createElement('option');
-              opt.value = k;
-              opt.textContent = v.label;
-              if (task.category === k) opt.selected = true;
-              sel.appendChild(opt);
-            });
-
-            const saveBtn = document.createElement('button');
-            saveBtn.type = 'submit';
-            saveBtn.className = 'btn-inline-save';
-            saveBtn.textContent = 'OK';
-
-            const cancelBtn = document.createElement('button');
-            cancelBtn.type = 'button';
-            cancelBtn.className = 'btn-inline-cancel';
-            cancelBtn.textContent = 'Annuler';
-            cancelBtn.addEventListener('click', () => {
-              editingTaskId = null;
-              render();
-            });
-
-            controls.appendChild(sel);
-            controls.appendChild(saveBtn);
-            controls.appendChild(cancelBtn);
-            form.appendChild(input);
-            form.appendChild(controls);
-
-            form.addEventListener('submit', (e) => {
-              e.preventDefault();
-              const val = input.value.trim();
-              if (val) {
-                task.text = val;
-                task.category = sel.value;
-              }
-              editingTaskId = null;
-              saveState();
-              render();
-            });
-
-            li.appendChild(form);
-            setTimeout(() => input.focus(), 20);
-          } else {
-            const body = document.createElement('div');
-            body.className = 'task-body';
-
-            const textSpan = document.createElement('span');
-            textSpan.className = 'task-text';
-            textSpan.textContent = task.text;
-            textSpan.addEventListener('click', () => {
-              editingTaskId = task.id;
-              render();
-            });
-
-            const cat = CATEGORIES[task.category] || CATEGORIES.general;
-            const pill = document.createElement('span');
-            pill.className = `cat-pill ${cat.cls}`;
-            pill.textContent = cat.label;
-
-            body.appendChild(textSpan);
-            body.appendChild(pill);
-            li.appendChild(body);
-
-            // Boutons à droite (Colonne ▲/▼ compacte + Modifier + Supprimer)
-            const rightControls = document.createElement('div');
-            rightControls.className = 'task-controls';
-
-            const reorderCol = document.createElement('div');
-            reorderCol.className = 'reorder-col';
-
-            const upBtn = document.createElement('button');
-            upBtn.type = 'button';
-            upBtn.className = 'btn-move';
-            upBtn.title = 'Monter';
-            upBtn.disabled = isFiltering || realIdx === 0;
-            upBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>`;
-            upBtn.addEventListener('click', () => moveTask(realIdx, -1));
-
-            const downBtn = document.createElement('button');
-            downBtn.type = 'button';
-            downBtn.className = 'btn-move';
-            downBtn.title = 'Descendre';
-            downBtn.disabled = isFiltering || realIdx === activeList.tasks.length - 1;
-            downBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
-            downBtn.addEventListener('click', () => moveTask(realIdx, 1));
-
-            reorderCol.appendChild(upBtn);
-            reorderCol.appendChild(downBtn);
-
-            const editBtn = document.createElement('button');
-            editBtn.type = 'button';
-            editBtn.className = 'btn-task-icon';
-            editBtn.title = 'Modifier';
-            editBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
-            editBtn.addEventListener('click', () => {
-              editingTaskId = task.id;
-              render();
-            });
-
-            const delBtn = document.createElement('button');
-            delBtn.type = 'button';
-            delBtn.className = 'btn-task-icon delete';
-            delBtn.title = 'Supprimer';
-            delBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
-            delBtn.addEventListener('click', () => {
-              activeList.tasks = activeList.tasks.filter(t => t.id !== task.id);
-              saveState();
-              render();
-            });
-
-            rightControls.appendChild(reorderCol);
-            rightControls.appendChild(editBtn);
-            rightControls.appendChild(delBtn);
-            li.appendChild(rightControls);
-          }
-
-          ul.appendChild(li);
-        });
-      }
-
-      function moveTask(index, dir) {
-        const activeList = getActiveList();
-        const target = index + dir;
-        if (target < 0 || target >= activeList.tasks.length) return;
-        const [item] = activeList.tasks.splice(index, 1);
-        activeList.tasks.splice(target, 0, item);
-        saveState();
-        render();
-      }
-
-      /* Drag & Drop */
-      function onDragStart(e) {
-        draggedTaskId = this.dataset.id;
-        this.classList.add('dragging');
-        e.dataTransfer.effectAllowed = 'move';
-      }
-      function onDragOver(e) {
-        e.preventDefault();
-        if (this.dataset.id !== draggedTaskId) this.classList.add('drag-over');
-      }
-      function onDragLeave() {
-        this.classList.remove('drag-over');
-      }
-      function onDrop(e) {
-        e.preventDefault();
-        this.classList.remove('drag-over');
-        const targetId = this.dataset.id;
-        if (!draggedTaskId || draggedTaskId === targetId) return;
-        const activeList = getActiveList();
-        const from = activeList.tasks.findIndex(t => t.id === draggedTaskId);
-        const to = activeList.tasks.findIndex(t => t.id === targetId);
-        if (from > -1 && to > -1) {
-          const [moved] = activeList.tasks.splice(from, 1);
-          activeList.tasks.splice(to, 0, moved);
-          saveState();
-          render();
-        }
-      }
-      function onDragEnd() {
-        this.classList.remove('dragging');
-        document.querySelectorAll('.task-item').forEach(el => el.classList.remove('drag-over'));
-        draggedTaskId = null;
-      }
-
-      /* ======================================================================
-         6. PORTABILITÉ (COPIE TEXTE, JSON, .HTML AUTONOME)
-         ====================================================================== */
-      function copyAsText() {
-        const activeList = getActiveList();
-        if (activeList.tasks.length === 0) {
-          showToast('La liste est vide.');
-          return;
-        }
-        const text = [
-          `📋 ${activeList.title}`,
-          ...activeList.tasks.map(t => `${t.completed ? '[x]' : '[ ]'} ${t.text}`)
-        ].join('\n');
-
-        const ta = document.createElement('textarea');
-        ta.value = text;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try {
-          document.execCommand('copy');
-          showToast('Liste copiée dans le presse-papiers.');
-        } catch (e) {
-          showToast('Échec de la copie.');
-        } finally {
-          document.body.removeChild(ta);
-        }
-      }
-
-      function exportJson() {
-        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `checklist-${new Date().toISOString().slice(0, 10)}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast('Sauvegarde JSON exportée.');
-      }
-
-      function importJson(file) {
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          try {
-            const data = JSON.parse(e.target.result);
-            if (!data || !Array.isArray(data.lists) || data.lists.length === 0) throw new Error();
-            state = data;
-            if (!state.activeListId) state.activeListId = state.lists[0].id;
-            saveState();
-            render();
-            showToast('Listes importées avec succès !');
-          } catch (err) {
-            showToast('Fichier JSON invalide.');
-          }
-        };
-        reader.readAsText(file);
-      }
-
-      function downloadStandaloneHtml() {
-        const clone = document.documentElement.cloneNode(true);
-        const toast = clone.querySelector('#toastBox');
-        if (toast) toast.innerHTML = '';
-        const modal = clone.querySelector('#customModal');
-        if (modal) modal.classList.remove('open');
-
-        const embedded = clone.querySelector('#embedded-app-data');
-        if (embedded) {
-          embedded.textContent = JSON.stringify(state).replace(/<\/script>/gi, '<\\/script>');
-        }
-
-        const html = '<!DOCTYPE html>\n' + clone.outerHTML;
-        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'checklist.html';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        showToast('Fichier checklist.html autonome téléchargé !');
-      }
-
-      /* ======================================================================
-         7. ÉVÉNEMENTS UTILISATEUR
-         ====================================================================== */
-      function bindEvents() {
-        document.getElementById('themeToggleBtn').addEventListener('click', () => {
-          const cur = document.documentElement.getAttribute('data-theme');
-          applyTheme(cur === 'dark' ? 'light' : 'dark');
-        });
-
-        /* === DÉBUT BLOC : CHANGEMENT DE LISTE VIA MENU DÉROULANT === */
-        document.getElementById('listSelect').addEventListener('change', (e) => {
-          const nextId = e.target.value;
-          if (nextId && state.activeListId !== nextId) {
-            state.activeListId = nextId;
-            editingTaskId = null;
-            saveState();
-            render();
-          }
-        });
-        /* === FIN BLOC : CHANGEMENT DE LISTE VIA MENU DÉROULANT === */
-
-        document.getElementById('newListBtn').addEventListener('click', async () => {
-          const name = await openModal({
-            title: 'Nouvelle liste',
-            desc: 'Nom de la nouvelle liste :',
-            showInput: true,
-            inputPlaceholder: 'Ex. : Courses, Valise, Travail...',
-            confirmText: 'Créer'
-          });
-          if (name) {
-            const list = { id: uid('list'), title: name, tasks: [] };
-            state.lists.push(list);
-            state.activeListId = list.id;
-            saveState();
-            render();
-            showToast(`Liste « ${name} » créée.`);
-          }
-        });
-
-        document.getElementById('renameListBtn').addEventListener('click', startTitleEdit);
-
-        document.getElementById('duplicateListBtn').addEventListener('click', () => {
-          const cur = getActiveList();
-          const copy = {
-            id: uid('list'),
-            title: `${cur.title} (copie)`,
-            tasks: cur.tasks.map(t => ({ id: uid('t'), text: t.text, category: t.category, completed: t.completed }))
+        initialSnapshotHandled = true;
+        lists = snapshot.docs.map(docSnap => {
+          const data = docSnap.data();
+          const rawItems = Array.isArray(data.items) ? data.items : [];
+          return {
+            id: docSnap.id,
+            title: data.title || 'Liste sans titre',
+            order: typeof data.order === 'number' ? data.order : 0,
+            items: rawItems.map(item => ({
+              id: item.id || uid('t'),
+              text: item.text || '',
+              category: CATEGORIES[item.category] ? item.category : 'general',
+              done: Boolean(item.done)
+            }))
           };
-          state.lists.push(copy);
-          state.activeListId = copy.id;
-          saveState();
+        });
+
+        if (!activeListId || !lists.some(l => l.id === activeListId)) {
+          activeListId = lists[0].id;
+        }
+
+        saveUserLocalBackup();
+        render();
+      }, (error) => {
+        console.error('Erreur Firestore onSnapshot :', error);
+        showToast('Erreur de synchronisation Firestore (vérifiez les règles de sécurité).');
+      });
+    }
+
+    async function persistListItems(list) {
+      if (!list) return;
+      saveUserLocalBackup();
+      if (isLocalOnlyMode) return;
+      if (!currentUser) return;
+      try {
+        await updateDoc(getUserListDoc(currentUser.uid, list.id), {
+          items: list.items,
+          updatedAt: serverTimestamp()
+        });
+      } catch (error) {
+        console.error('Erreur mise à jour items :', error);
+        showToast('Sauvegarde locale en attente de réseau...');
+      }
+    }
+    // =========================================================================
+    // FIN BLOC JS : SYNCHRONISATION FIRESTORE & MIGRATION LOCALE
+    // =========================================================================
+
+    // =========================================================================
+    // DÉBUT BLOC JS : RENDU DE L'INTERFACE (SÉLECTEUR, PROGRESSION, TÂCHES)
+    // =========================================================================
+    function getActiveList() {
+      if (lists.length === 0) return null;
+      let found = lists.find(l => l.id === activeListId);
+      if (!found) {
+        found = lists[0];
+        activeListId = found.id;
+      }
+      return found;
+    }
+
+    function render() {
+      const activeList = getActiveList();
+      renderListSelector();
+      if (!activeList) return;
+      renderListHeader(activeList);
+      renderProgress(activeList);
+      renderTasks(activeList);
+      document.getElementById('moveCompletedBottomCheck').checked = moveCompletedToBottom;
+    }
+
+    function renderListSelector() {
+      const select = document.getElementById('listSelect');
+      select.innerHTML = '';
+      lists.forEach(list => {
+        const total = list.items.length;
+        const done = list.items.filter(t => t.done).length;
+        const opt = document.createElement('option');
+        opt.value = list.id;
+        opt.textContent = total > 0 ? `${list.title} (${done}/${total})` : `${list.title} (0)`;
+        if (list.id === activeListId) opt.selected = true;
+        select.appendChild(opt);
+      });
+    }
+
+    function renderListHeader(activeList) {
+      const wrapper = document.getElementById('listTitleWrapper');
+      wrapper.innerHTML = '';
+
+      const h2 = document.createElement('h2');
+      h2.className = 'list-title';
+      h2.textContent = activeList.title;
+      h2.title = 'Appuyer pour renommer';
+      h2.addEventListener('click', promptRenameActiveList);
+      wrapper.appendChild(h2);
+
+      document.getElementById('deleteListBtn').style.display = lists.length > 1 ? 'inline-flex' : 'none';
+    }
+
+    async function promptRenameActiveList() {
+      const activeList = getActiveList();
+      if (!activeList) return;
+      const newTitle = await openModal({
+        title: 'Renommer la liste',
+        desc: 'Nouveau titre de la liste :',
+        showInput: true,
+        defaultValue: activeList.title,
+        inputPlaceholder: 'Ex. : Courses de la semaine',
+        confirmText: 'Enregistrer'
+      });
+      if (newTitle && newTitle !== activeList.title) {
+        activeList.title = newTitle;
+        saveUserLocalBackup();
+        render();
+        if (!isLocalOnlyMode && currentUser) {
+          await updateDoc(getUserListDoc(currentUser.uid, activeList.id), {
+            title: newTitle,
+            updatedAt: serverTimestamp()
+          });
+        }
+        showToast('Liste renommée.');
+      }
+    }
+
+    function renderProgress(activeList) {
+      const total = activeList.items.length;
+      const done = activeList.items.filter(t => t.done).length;
+      const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+      const unit = total <= 1 ? 'tâche terminée' : 'tâches terminées';
+
+      document.getElementById('progressText').textContent = `${done} / ${total} ${unit}`;
+      document.getElementById('progressPct').textContent = `${pct}%`;
+      document.getElementById('progressFill').style.width = `${pct}%`;
+    }
+
+    function renderTasks(activeList) {
+      const ul = document.getElementById('taskList');
+      ul.innerHTML = '';
+
+      let items = [...activeList.items];
+      if (moveCompletedToBottom) {
+        items = [
+          ...items.filter(t => !t.done),
+          ...items.filter(t => t.done)
+        ];
+      }
+
+      const q = searchQuery.toLowerCase().trim();
+      const filtered = items.filter(t => {
+        if (statusFilter === 'todo' && t.done) return false;
+        if (statusFilter === 'done' && !t.done) return false;
+        if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
+        if (q && !t.text.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'empty-msg';
+        empty.textContent = activeList.items.length === 0
+          ? 'Aucune tâche dans cette liste. Ajoutez-en une ci-dessus !'
+          : 'Aucune tâche ne correspond à vos filtres.';
+        ul.appendChild(empty);
+        return;
+      }
+
+      const isFiltering = statusFilter !== 'all' || categoryFilter !== 'all' || q !== '';
+
+      filtered.forEach(task => {
+        const realIdx = activeList.items.findIndex(t => t.id === task.id);
+        const li = document.createElement('li');
+        li.className = `task-item ${task.done ? 'completed' : ''}`;
+        li.dataset.id = task.id;
+
+        if (!isFiltering) {
+          li.draggable = true;
+          li.addEventListener('dragstart', onDragStart);
+          li.addEventListener('dragover', onDragOver);
+          li.addEventListener('dragleave', onDragLeave);
+          li.addEventListener('drop', onDrop);
+          li.addEventListener('dragend', onDragEnd);
+        }
+
+        const chkLabel = document.createElement('label');
+        chkLabel.className = 'task-checkbox';
+        chkLabel.innerHTML = `
+          <input type="checkbox" ${task.done ? 'checked' : ''} aria-label="Cocher">
+          <span class="checkbox-box">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+          </span>
+        `;
+        chkLabel.querySelector('input').addEventListener('change', async () => {
+          task.done = !task.done;
+          render();
+          await persistListItems(activeList);
+        });
+        li.appendChild(chkLabel);
+
+        if (editingTaskId === task.id) {
+          const form = document.createElement('form');
+          form.className = 'inline-edit-form';
+
+          const input = document.createElement('input');
+          input.type = 'text';
+          input.className = 'inline-edit-input';
+          input.value = task.text;
+
+          const controls = document.createElement('div');
+          controls.className = 'inline-edit-controls';
+
+          const sel = document.createElement('select');
+          sel.className = 'custom-select';
+          Object.entries(CATEGORIES).forEach(([k, v]) => {
+            const opt = document.createElement('option');
+            opt.value = k;
+            opt.textContent = v.label;
+            if (task.category === k) opt.selected = true;
+            sel.appendChild(opt);
+          });
+
+          const saveBtn = document.createElement('button');
+          saveBtn.type = 'submit';
+          saveBtn.className = 'btn-inline-save';
+          saveBtn.textContent = 'OK';
+
+          const cancelBtn = document.createElement('button');
+          cancelBtn.type = 'button';
+          cancelBtn.className = 'btn-inline-cancel';
+          cancelBtn.textContent = 'Annuler';
+          cancelBtn.addEventListener('click', () => {
+            editingTaskId = null;
+            render();
+          });
+
+          controls.appendChild(sel);
+          controls.appendChild(saveBtn);
+          controls.appendChild(cancelBtn);
+          form.appendChild(input);
+          form.appendChild(controls);
+
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const val = input.value.trim();
+            if (val) {
+              task.text = val;
+              task.category = sel.value;
+            }
+            editingTaskId = null;
+            render();
+            await persistListItems(activeList);
+          });
+
+          li.appendChild(form);
+          setTimeout(() => input.focus(), 20);
+        } else {
+          const body = document.createElement('div');
+          body.className = 'task-body';
+
+          const textSpan = document.createElement('span');
+          textSpan.className = 'task-text';
+          textSpan.textContent = task.text;
+          textSpan.addEventListener('click', () => {
+            editingTaskId = task.id;
+            render();
+          });
+
+          const cat = CATEGORIES[task.category] || CATEGORIES.general;
+          const pill = document.createElement('span');
+          pill.className = `cat-pill ${cat.cls}`;
+          pill.textContent = cat.label;
+
+          body.appendChild(textSpan);
+          body.appendChild(pill);
+          li.appendChild(body);
+
+          const rightControls = document.createElement('div');
+          rightControls.className = 'task-controls';
+
+          const reorderCol = document.createElement('div');
+          reorderCol.className = 'reorder-col';
+
+          const upBtn = document.createElement('button');
+          upBtn.type = 'button';
+          upBtn.className = 'btn-move';
+          upBtn.title = 'Monter';
+          upBtn.disabled = isFiltering || realIdx === 0;
+          upBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>`;
+          upBtn.addEventListener('click', () => moveTask(realIdx, -1));
+
+          const downBtn = document.createElement('button');
+          downBtn.type = 'button';
+          downBtn.className = 'btn-move';
+          downBtn.title = 'Descendre';
+          downBtn.disabled = isFiltering || realIdx === activeList.items.length - 1;
+          downBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+          downBtn.addEventListener('click', () => moveTask(realIdx, 1));
+
+          reorderCol.appendChild(upBtn);
+          reorderCol.appendChild(downBtn);
+
+          const editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'btn-task-icon';
+          editBtn.title = 'Modifier';
+          editBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>`;
+          editBtn.addEventListener('click', () => {
+            editingTaskId = task.id;
+            render();
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'btn-task-icon delete';
+          delBtn.title = 'Supprimer';
+          delBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`;
+          delBtn.addEventListener('click', async () => {
+            activeList.items = activeList.items.filter(t => t.id !== task.id);
+            render();
+            await persistListItems(activeList);
+          });
+
+          rightControls.appendChild(reorderCol);
+          rightControls.appendChild(editBtn);
+          rightControls.appendChild(delBtn);
+          li.appendChild(rightControls);
+        }
+
+        ul.appendChild(li);
+      });
+    }
+
+    async function moveTask(index, dir) {
+      const activeList = getActiveList();
+      if (!activeList) return;
+      const target = index + dir;
+      if (target < 0 || target >= activeList.items.length) return;
+      const [item] = activeList.items.splice(index, 1);
+      activeList.items.splice(target, 0, item);
+      render();
+      await persistListItems(activeList);
+    }
+
+    function onDragStart(e) {
+      draggedTaskId = this.dataset.id;
+      this.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+    }
+    function onDragOver(e) {
+      e.preventDefault();
+      if (this.dataset.id !== draggedTaskId) this.classList.add('drag-over');
+    }
+    function onDragLeave() {
+      this.classList.remove('drag-over');
+    }
+    async function onDrop(e) {
+      e.preventDefault();
+      this.classList.remove('drag-over');
+      const targetId = this.dataset.id;
+      if (!draggedTaskId || draggedTaskId === targetId) return;
+      const activeList = getActiveList();
+      if (!activeList) return;
+      const from = activeList.items.findIndex(t => t.id === draggedTaskId);
+      const to = activeList.items.findIndex(t => t.id === targetId);
+      if (from > -1 && to > -1) {
+        const [moved] = activeList.items.splice(from, 1);
+        activeList.items.splice(to, 0, moved);
+        render();
+        await persistListItems(activeList);
+      }
+    }
+    function onDragEnd() {
+      this.classList.remove('dragging');
+      document.querySelectorAll('.task-item').forEach(el => el.classList.remove('drag-over'));
+      draggedTaskId = null;
+    }
+    // =========================================================================
+    // FIN BLOC JS : RENDU DE L'INTERFACE
+    // =========================================================================
+
+    // =========================================================================
+    // DÉBUT BLOC JS : EXPORT & IMPORT JSON / TEXTE
+    // =========================================================================
+    function copyAsText() {
+      const activeList = getActiveList();
+      if (!activeList || activeList.items.length === 0) {
+        showToast('La liste est vide.');
+        return;
+      }
+      const text = [
+        `📋 ${activeList.title}`,
+        ...activeList.items.map(t => `${t.done ? '[x]' : '[ ]'} ${t.text}`)
+      ].join('\n');
+
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Liste copiée dans le presse-papiers.');
+      } catch (e) {
+        showToast('Échec de la copie.');
+      } finally {
+        document.body.removeChild(ta);
+      }
+    }
+
+    function exportJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        lists: lists.map(l => ({
+          id: l.id,
+          title: l.title,
+          order: l.order,
+          items: l.items
+        }))
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `checklist-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Sauvegarde JSON exportée.');
+    }
+
+    function importJson(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!data || !Array.isArray(data.lists) || data.lists.length === 0) throw new Error();
+
+          if (isLocalOnlyMode) {
+            data.lists.forEach((oldList, idx) => {
+              const newId = uid('list');
+              const rawTasks = Array.isArray(oldList.items) ? oldList.items : (Array.isArray(oldList.tasks) ? oldList.tasks : []);
+              lists.push({
+                id: newId,
+                title: String(oldList.title || `Liste ${idx + 1}`),
+                order: lists.length,
+                items: rawTasks.map(t => ({
+                  id: t.id || uid('t'),
+                  text: String(t.text || ''),
+                  category: CATEGORIES[t.category] ? t.category : 'general',
+                  done: Boolean(t.done !== undefined ? t.done : t.completed)
+                }))
+              });
+              if (idx === 0) activeListId = newId;
+            });
+            saveLocalOnlyState();
+            render();
+            showToast('Listes importées en mode local !');
+          } else if (currentUser) {
+            await migrateLegacyListsToFirestore(currentUser.uid, { key: '__import__', lists: data.lists });
+            showToast('Listes importées dans votre compte !');
+          }
+        } catch (err) {
+          showToast('Fichier JSON invalide.');
+        }
+      };
+      reader.readAsText(file);
+    }
+    // =========================================================================
+    // FIN BLOC JS : EXPORT & IMPORT JSON / TEXTE
+    // =========================================================================
+
+    // =========================================================================
+    // DÉBUT BLOC JS : ÉVÉNEMENTS DE L'APPLICATION
+    // =========================================================================
+    function initAppHandlers() {
+      const toggleTheme = () => {
+        const cur = document.documentElement.getAttribute('data-theme');
+        applyTheme(cur === 'dark' ? 'light' : 'dark');
+      };
+      document.getElementById('themeToggleBtn').addEventListener('click', toggleTheme);
+      document.getElementById('authThemeBtn').addEventListener('click', toggleTheme);
+
+      window.addEventListener('online', () => updateSyncStatus(false));
+      window.addEventListener('offline', () => updateSyncStatus(true));
+
+      document.getElementById('listSelect').addEventListener('change', (e) => {
+        const nextId = e.target.value;
+        if (nextId && activeListId !== nextId) {
+          activeListId = nextId;
+          editingTaskId = null;
+          saveUserLocalBackup();
+          render();
+        }
+      });
+
+      document.getElementById('newListBtn').addEventListener('click', async () => {
+        const name = await openModal({
+          title: 'Nouvelle liste',
+          desc: 'Nom de la nouvelle liste :',
+          showInput: true,
+          inputPlaceholder: 'Ex. : Courses, Valise, Travail...',
+          confirmText: 'Créer'
+        });
+        if (!name) return;
+
+        const newId = uid('list');
+        const nextOrder = lists.length > 0 ? Math.max(...lists.map(l => l.order)) + 1 : 0;
+        activeListId = newId;
+
+        if (isLocalOnlyMode) {
+          lists.push({ id: newId, title: name, order: nextOrder, items: [] });
+          saveLocalOnlyState();
+          render();
+          showToast(`Liste « ${name} » créée.`);
+        } else if (currentUser) {
+          await setDoc(getUserListDoc(currentUser.uid, newId), {
+            title: name,
+            order: nextOrder,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+            items: []
+          });
+          showToast(`Liste « ${name} » créée.`);
+        }
+      });
+
+      document.getElementById('renameListBtn').addEventListener('click', promptRenameActiveList);
+
+      document.getElementById('duplicateListBtn').addEventListener('click', async () => {
+        const cur = getActiveList();
+        if (!cur) return;
+        const newId = uid('list');
+        const nextOrder = lists.length > 0 ? Math.max(...lists.map(l => l.order)) + 1 : 0;
+        const clonedItems = cur.items.map(t => ({
+          id: uid('t'),
+          text: t.text,
+          category: t.category,
+          done: t.done
+        }));
+        activeListId = newId;
+
+        if (isLocalOnlyMode) {
+          lists.push({ id: newId, title: `${cur.title} (copie)`, order: nextOrder, items: clonedItems });
+          saveLocalOnlyState();
           render();
           showToast('Liste dupliquée.');
-        });
-
-        document.getElementById('deleteListBtn').addEventListener('click', async () => {
-          if (state.lists.length <= 1) return;
-          const cur = getActiveList();
-          const ok = await openModal({
-            title: 'Supprimer cette liste ?',
-            desc: `Supprimer « ${cur.title} » et toutes ses tâches ?`,
-            confirmText: 'Supprimer',
-            isDanger: true
+        } else if (currentUser) {
+          await setDoc(getUserListDoc(currentUser.uid, newId), {
+            title: `${cur.title} (copie)`,
+            order: nextOrder,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+            items: clonedItems
           });
-          if (ok) {
-            state.lists = state.lists.filter(l => l.id !== cur.id);
-            state.activeListId = state.lists[0].id;
-            saveState();
-            render();
-            showToast('Liste supprimée.');
-          }
+          showToast('Liste dupliquée.');
+        }
+      });
+
+      document.getElementById('deleteListBtn').addEventListener('click', async () => {
+        if (lists.length <= 1) return;
+        const cur = getActiveList();
+        if (!cur) return;
+        const ok = await openModal({
+          title: 'Supprimer cette liste ?',
+          desc: `Supprimer « ${cur.title} » et toutes ses tâches ?`,
+          confirmText: 'Supprimer',
+          isDanger: true
         });
+        if (!ok) return;
 
-        document.getElementById('addTaskForm').addEventListener('submit', (e) => {
-          e.preventDefault();
-          const input = document.getElementById('newTaskInput');
-          const cat = document.getElementById('newTaskCategory').value;
-          const text = input.value.trim();
-          if (!text) return;
+        const remaining = lists.filter(l => l.id !== cur.id);
+        activeListId = remaining[0].id;
 
-          getActiveList().tasks.unshift({
-            id: uid('t'),
-            text,
-            category: cat,
-            completed: false
-          });
-          input.value = '';
-          saveState();
+        if (isLocalOnlyMode) {
+          lists = remaining;
+          saveLocalOnlyState();
+          render();
+          showToast('Liste supprimée.');
+        } else if (currentUser) {
+          await deleteDoc(getUserListDoc(currentUser.uid, cur.id));
+          showToast('Liste supprimée.');
+        }
+      });
+
+      document.getElementById('addTaskForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const activeList = getActiveList();
+        if (!activeList) return;
+        const input = document.getElementById('newTaskInput');
+        const cat = document.getElementById('newTaskCategory').value;
+        const text = input.value.trim();
+        if (!text) return;
+
+        activeList.items.unshift({
+          id: uid('t'),
+          text,
+          category: cat,
+          done: false
+        });
+        input.value = '';
+        render();
+        await persistListItems(activeList);
+      });
+
+      document.querySelectorAll('.segment-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.segment-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          statusFilter = btn.dataset.filter;
           render();
         });
+      });
 
-        document.querySelectorAll('.segment-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            document.querySelectorAll('.segment-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            statusFilter = btn.dataset.filter;
-            render();
-          });
+      document.getElementById('categoryFilterSelect').addEventListener('change', (e) => {
+        categoryFilter = e.target.value;
+        render();
+      });
+
+      document.getElementById('searchInput').addEventListener('input', (e) => {
+        searchQuery = e.target.value;
+        render();
+      });
+
+      document.getElementById('moveCompletedBottomCheck').addEventListener('change', (e) => {
+        moveCompletedToBottom = e.target.checked;
+        saveUserLocalBackup();
+        render();
+      });
+
+      document.getElementById('checkAllBtn').addEventListener('click', async () => {
+        const list = getActiveList();
+        if (!list) return;
+        list.items.forEach(t => { t.done = true; });
+        render();
+        await persistListItems(list);
+      });
+
+      document.getElementById('uncheckAllBtn').addEventListener('click', async () => {
+        const list = getActiveList();
+        if (!list) return;
+        list.items.forEach(t => { t.done = false; });
+        render();
+        await persistListItems(list);
+      });
+
+      document.getElementById('deleteCompletedBtn').addEventListener('click', async () => {
+        const list = getActiveList();
+        if (!list) return;
+        const count = list.items.filter(t => t.done).length;
+        if (count === 0) {
+          showToast('Aucune tâche cochée à supprimer.');
+          return;
+        }
+        const ok = await openModal({
+          title: 'Supprimer les cochées ?',
+          desc: `Supprimer définitivement ${count} tâche(s) terminée(s) ?`,
+          confirmText: 'Supprimer',
+          isDanger: true
         });
-
-        document.getElementById('categoryFilterSelect').addEventListener('change', (e) => {
-          categoryFilter = e.target.value;
+        if (ok) {
+          list.items = list.items.filter(t => !t.done);
           render();
-        });
+          await persistListItems(list);
+          showToast(`${count} tâche(s) supprimée(s).`);
+        }
+      });
 
-        document.getElementById('searchInput').addEventListener('input', (e) => {
-          searchQuery = e.target.value;
-          render();
-        });
+      document.getElementById('copyTextBtn').addEventListener('click', copyAsText);
+      document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
 
-        document.getElementById('moveCompletedBottomCheck').addEventListener('change', (e) => {
-          state.moveCompletedToBottom = e.target.checked;
-          saveState();
-          render();
-        });
+      const fileInput = document.getElementById('importFileInput');
+      document.getElementById('importJsonBtn').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        importJson(e.target.files[0]);
+        fileInput.value = '';
+      });
 
-        document.getElementById('checkAllBtn').addEventListener('click', () => {
-          getActiveList().tasks.forEach(t => { t.completed = true; });
-          saveState();
-          render();
-        });
+      document.getElementById('migrateLocalBtn').addEventListener('click', async () => {
+        if (!currentUser) return;
+        const legacy = detectLegacyLocalLists();
+        if (!legacy) {
+          document.getElementById('migrationBanner').classList.add('hidden');
+          return;
+        }
+        await migrateLegacyListsToFirestore(currentUser.uid, legacy);
+        document.getElementById('migrationBanner').classList.add('hidden');
+        showToast('Vos listes locales ont été transférées !');
+      });
 
-        document.getElementById('uncheckAllBtn').addEventListener('click', () => {
-          getActiveList().tasks.forEach(t => { t.completed = false; });
-          saveState();
-          render();
-        });
+      document.getElementById('dismissMigrateBtn').addEventListener('click', () => {
+        document.getElementById('migrationBanner').classList.add('hidden');
+      });
+    }
+    // =========================================================================
+    // FIN BLOC JS : ÉVÉNEMENTS DE L'APPLICATION
+    // =========================================================================
 
-        document.getElementById('deleteCompletedBtn').addEventListener('click', async () => {
-          const list = getActiveList();
-          const count = list.tasks.filter(t => t.completed).length;
-          if (count === 0) {
-            showToast('Aucune tâche cochée à supprimer.');
-            return;
-          }
-          const ok = await openModal({
-            title: 'Supprimer les cochées ?',
-            desc: `Supprimer définitivement ${count} tâche(s) terminée(s) ?`,
-            confirmText: 'Supprimer',
-            isDanger: true
-          });
-          if (ok) {
-            list.tasks = list.tasks.filter(t => !t.completed);
-            saveState();
-            render();
-            showToast(`${count} tâche(s) supprimée(s).`);
-          }
-        });
+    // =========================================================================
+    // DÉBUT BLOC JS : DÉMARRAGE & OBSERVATEUR D'AUTHENTIFICATION
+    // =========================================================================
+    applyTheme(SafeStorage.getItem(THEME_KEY) || 'dark');
+    updateSyncStatus(!navigator.onLine);
+    initAuthHandlers();
+    initAppHandlers();
 
-        document.getElementById('copyTextBtn').addEventListener('click', copyAsText);
-        document.getElementById('exportJsonBtn').addEventListener('click', exportJson);
-        document.getElementById('downloadHtmlBtn').addEventListener('click', downloadStandaloneHtml);
+    onAuthStateChanged(auth, (user) => {
+      document.getElementById('loaderScreen').classList.add('hidden');
 
-        const fileInput = document.getElementById('importFileInput');
-        document.getElementById('importJsonBtn').addEventListener('click', () => fileInput.click());
-        fileInput.addEventListener('change', (e) => {
-          importJson(e.target.files[0]);
-          fileInput.value = '';
-        });
+      if (user) {
+        isLocalOnlyMode = false;
+        currentUser = user;
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('appScreen').classList.remove('hidden');
+        document.getElementById('userEmailDisplay').textContent = user.email || '';
+        updateSyncStatus(!navigator.onLine);
+        startFirestoreListener(user);
+      } else if (!isLocalOnlyMode) {
+        currentUser = null;
+        if (unsubscribeLists) {
+          unsubscribeLists();
+          unsubscribeLists = null;
+        }
+        lists = [];
+        activeListId = null;
+        editingTaskId = null;
+        document.getElementById('migrationBanner').classList.add('hidden');
+        document.getElementById('appScreen').classList.add('hidden');
+        document.getElementById('authScreen').classList.remove('hidden');
       }
-
-      initTheme();
-      loadState();
-      bindEvents();
-      render();
-    })();
+    });
+    // =========================================================================
+    // FIN BLOC JS : DÉMARRAGE & OBSERVATEUR D'AUTHENTIFICATION
+    // =========================================================================
   </script>
+  <!-- ===================================================================== -->
+  <!-- FIN BLOC JAVASCRIPT                                                   -->
+  <!-- ===================================================================== -->
 
   <!-- ===================================================================== -->
-  <!-- SERVICE WORKER PWA (Enregistrement hors-ligne)                        -->
+  <!-- DÉBUT BLOC SERVICE WORKER PWA (Enregistrement hors-ligne)             -->
   <!-- ===================================================================== -->
   <script>
     if ('serviceWorker' in navigator) {
@@ -1952,5 +2920,8 @@
       });
     }
   </script>
+  <!-- ===================================================================== -->
+  <!-- FIN BLOC SERVICE WORKER PWA                                           -->
+  <!-- ===================================================================== -->
 </body>
 </html>
